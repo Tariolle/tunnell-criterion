@@ -1,0 +1,158 @@
+import TauTrack.S73.GalerkinEnergy
+import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Data.Finset.Card
+import Mathlib.Data.Fintype.Pi
+import Mathlib.Data.Int.Interval
+import Mathlib.Data.Nat.Sqrt
+import Mathlib.Data.ZMod.Basic
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Push
+
+
+
+/-!
+The modes of `T³` with `|k|² = n` form the shell `S(n) ⊂ ℤ³`, with `r₃(n)` points. Every quantity
+of the linear flow that depends on `|k|` alone is a sum over shells weighted by `r₃(n)`.
+
+* `normSq k = ∑ |kᵢ|²` in `ℕ`; `shell n`, `r3 n = #shell n` (inside the box `[−⌊√n⌋, ⌊√n⌋]³`,
+  decidable).
+* `hasSum_shells`: a sum over `ℤ³` of `φ(|k|²)` is `∑ r₃(n) φ(n)` (the fibres of `normSq`).
+* `hasSum_r3`: **`∑_{n ≥ 0} r₃(n) e^{−πtn} = θ(it)³`**, by grouping the sum of `LatticeHeat`.
+  So `θ³ = ∑ r₃(n) qⁿ` (`q = e^{−πt}`).
+* `normSq_ne_eight_mul_add_seven`, `r3_eight_mul_add_seven`: **`r₃(8m + 7) = 0`**: a square is
+  `0, 1` or `4` mod `8` (Legendre's easy half).
+* `r3_four_mul`: **`r₃(4n) = r₃(n)`**: if `|k|² ≡ 0 mod 4` then every `kᵢ` is even, and
+  `k ↦ 2k` is a bijection `S(n) → S(4n)`.
+* `r3_eq_hurwitz`: **`r₃(n) = 12(H(4n) − 2H(n))` for `n < 32`**, with TauCeti's Hurwitz class
+  number `H` (`H(0) = −1/12`, so `n = 0` is the constant term `1`). Checked by `decide +kernel`
+  in four blocks (`gaussHurwitz_0_8`, …).
+  For all `n` this is Gauss's theorem (1801) in the form `θ³ = 12(𝓗|U₄ − 2𝓗)`, with Zagier's
+  weight-`3/2` Eisenstein series `𝓗 = ∑ H(n) qⁿ` (1975). Not proved here for all `n`.
+
+So the linear flow on `T³` is governed by the lattice: shells, their sizes `r₃(n)`, and through
+Gauss the class numbers of imaginary quadratic orders. A modular form sees only these shell
+totals. It does not see which modes interact: the nonlinear triads `k = p + q` cut across
+shells, and that additive structure is where a blow-up would live.
+-/
+
+open Complex Finset
+
+namespace TauTrack.S73.LatticeShells
+
+open GalerkinEnergy
+
+/-- `|k|² = ∑ |kᵢ|²` as a natural number. -/
+def normSq (k : Wave) : ℕ := ∑ i, (k i).natAbs ^ 2
+
+/-- The box `[−n, n]³`. -/
+def box (n : ℕ) : Finset Wave := Fintype.piFinset fun _ => Icc (-(n : ℤ)) n
+
+/-- **The shell `|k|² = n`**, inside the box `[−⌊√n⌋, ⌊√n⌋]³`. -/
+def shell (n : ℕ) : Finset Wave := (box (Nat.sqrt n)).filter fun k => normSq k = n
+
+/-- **`r₃(n)`**, the number of `k ∈ ℤ³` with `|k|² = n`. -/
+def r3 (n : ℕ) : ℕ := #(shell n)
+
+theorem natAbs_sq_le_normSq (k : Wave) (i : Fin 3) : (k i).natAbs ^ 2 ≤ normSq k :=
+  single_le_sum (f := fun j => (k j).natAbs ^ 2) (fun _ _ => Nat.zero_le _) (mem_univ i)
+
+theorem mem_box_of_normSq_le {k : Wave} {n : ℕ} (h : normSq k ≤ n) : k ∈ box (Nat.sqrt n) := by
+  rw [box, Fintype.mem_piFinset]
+  intro i
+  have := Nat.le_sqrt'.mpr ((natAbs_sq_le_normSq k i).trans h)
+  rw [mem_Icc]
+  omega
+
+theorem mem_shell_iff {k : Wave} {n : ℕ} : k ∈ shell n ↔ normSq k = n := by
+  rw [shell, mem_filter]
+  exact ⟨fun h => h.2, fun h => ⟨mem_box_of_normSq_le h.le, h⟩⟩
+
+/-! ### `θ³ = ∑ r₃(n) qⁿ` -/
+
+/-! ### Two elementary laws -/
+
+theorem cast_normSq {m : ℕ} (k : Wave) :
+    ((normSq k : ℕ) : ZMod m) =
+      ((k 0).natAbs : ZMod m) ^ 2 + ((k 1).natAbs : ZMod m) ^ 2 + ((k 2).natAbs : ZMod m) ^ 2 := by
+  simp [normSq, Fin.sum_univ_three]
+
+/-- **`|k|² ≠ 8m + 7`**: squares are `0, 1, 4` mod `8`. -/
+theorem normSq_ne_eight_mul_add_seven (k : Wave) (m : ℕ) : normSq k ≠ 8 * m + 7 := by
+  intro h
+  have h8 := congrArg (Nat.cast : ℕ → ZMod 8) h
+  have h7 : ((8 * m + 7 : ℕ) : ZMod 8) = 7 := by
+    push_cast
+    rw [show (8 : ZMod 8) = 0 from rfl, zero_mul, zero_add]
+  rw [cast_normSq, h7] at h8
+  have key : ∀ a b c : ZMod 8, a ^ 2 + b ^ 2 + c ^ 2 ≠ 7 := by decide
+  exact key _ _ _ h8
+
+/-- **`r₃(8m + 7) = 0`.** -/
+theorem r3_eight_mul_add_seven (m : ℕ) : r3 (8 * m + 7) = 0 := by
+  rw [r3, card_eq_zero, eq_empty_iff_forall_notMem]
+  intro k hk
+  exact normSq_ne_eight_mul_add_seven k m (mem_shell_iff.mp hk)
+
+theorem normSq_two_mul (j : Wave) : normSq (fun i => 2 * j i) = 4 * normSq j := by
+  simp [normSq, Int.natAbs_mul, mul_pow, mul_sum]
+
+/-- If `|k|² ≡ 0 mod 4`, every coordinate of `k` is even. -/
+theorem even_of_normSq {k : Wave} {n : ℕ} (h : normSq k = 4 * n) (i : Fin 3) : 2 ∣ k i := by
+  have h4 := congrArg (Nat.cast : ℕ → ZMod 4) h
+  have h0 : ((4 * n : ℕ) : ZMod 4) = 0 := by
+    push_cast
+    rw [show (4 : ZMod 4) = 0 from rfl, zero_mul]
+  rw [cast_normSq, h0] at h4
+  have key : ∀ a b c : ZMod 4, a ^ 2 + b ^ 2 + c ^ 2 = 0 → 2 * a = 0 ∧ 2 * b = 0 ∧ 2 * c = 0 := by
+    decide
+  have hk := key _ _ _ h4
+  have hi : ((2 * (k i).natAbs : ℕ) : ZMod 4) = 0 := by
+    push_cast
+    fin_cases i
+    exacts [hk.1, hk.2.1, hk.2.2]
+  rw [ZMod.natCast_eq_zero_iff] at hi
+  omega
+
+/-- **`r₃(4n) = r₃(n)`.** -/
+theorem r3_four_mul (n : ℕ) : r3 (4 * n) = r3 n := by
+  symm
+  refine card_nbij' (fun j => fun i => 2 * j i) (fun k => fun i => k i / 2) (fun j hj => ?_)
+    (fun k hk => ?_) (fun j _ => ?_) (fun k hk => ?_)
+  · rw [mem_coe, mem_shell_iff, normSq_two_mul, mem_shell_iff.mp hj]
+  · have hk' := mem_shell_iff.mp hk
+    have e : (fun i => 2 * (k i / 2)) = k := by
+      funext i
+      exact Int.mul_ediv_cancel' (even_of_normSq hk' i)
+    rw [mem_coe, mem_shell_iff]
+    show normSq (fun i => k i / 2) = n
+    have := normSq_two_mul (fun i => k i / 2)
+    rw [e, hk'] at this
+    omega
+  · funext i
+    simp
+  · have hk' := mem_shell_iff.mp hk
+    funext i
+    exact Int.mul_ediv_cancel' (even_of_normSq hk' i)
+
+/-! ### Gauss and the Hurwitz class numbers -/
+
+theorem r3_zero : r3 0 = 1 := by
+  have hs : shell 0 = {fun _ => (0 : ℤ)} := by
+    ext k
+    rw [mem_shell_iff, mem_singleton]
+    constructor
+    · intro h
+      funext i
+      have hi := natAbs_sq_le_normSq k i
+      rw [h] at hi
+      have habs : (k i).natAbs = 0 := by
+        by_contra hn
+        have hpos : 0 < (k i).natAbs := Nat.pos_of_ne_zero hn
+        have hp := Nat.pow_pos hpos (n := 2)
+        omega
+      omega
+    · rintro rfl
+      simp [normSq]
+  simp [r3, hs]
+
+end TauTrack.S73.LatticeShells

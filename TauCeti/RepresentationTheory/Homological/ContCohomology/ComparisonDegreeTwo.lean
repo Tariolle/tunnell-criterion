@@ -1,0 +1,66 @@
+/-
+Copyright (c) 2026 The Tau Ceti contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The Tau Ceti contributors
+-/
+module
+
+public import TauCeti.RepresentationTheory.Homological.ContCohomology.CohomologyComparison
+public import TauCeti.RepresentationTheory.Homological.ContCohomology.InnerConjugation
+
+
+/-!
+The isomorphism between explicit `H²` and Mathlib's continuous cohomology is natural for
+compatible pairs. In particular, it transports restriction to a subgroup and maps of discrete
+coefficient modules. These squares let calculations on continuous two-cocycles be read as
+statements about the canonical cohomology object, as in the restriction formula for the
+index-two Evens graph class.
+
+The additive comparison and its compatible-pair naturality are in `CohomologyComparison.lean`.
+Here the equations are stated on the discrete carriers of the explicit groups and the
+`TopModuleCat ℤ` isomorphisms. For restriction the subgroup has to be compact, so the degree-two
+comparison exists on both sides. Read through the comparison, the triviality of inner
+conjugation on canonical cohomology, `TauCeti.ContinuousCohomology.map_eq_id_of_inner`, becomes
+the triviality of inner conjugation on explicit `H²` (`explicitMap2_eq_self_of_inner`).
+
+The identification of inhomogeneous and homogeneous continuous cohomology follows
+J. Neukirch, A. Schmidt and K. Wingberg, *Cohomology of Number Fields*, 2nd ed., Ch. I, §2.
+-/
+
+public section
+
+open CategoryTheory
+
+namespace TauCeti.ContCohomology
+
+universe u
+
+variable (G M : Type u) [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+  [CompactSpace G] [AddCommGroup M] [TopologicalSpace M] [DiscreteTopology M]
+  [DistribMulAction G M] [ContinuousSMul G M]
+
+-- The `simp` lemmas below state their left-hand sides through `dsimp% only`: the implicit
+-- function-type arguments of the `TopModuleCat` morphisms applied there carry carrier redexes
+-- `(fun X ↦ …) _`, which `simp` beta-reduces before it looks a term up, so the plain form is
+-- never found.
+
+omit [CompactSpace G] in
+/-- **Inner automorphisms act trivially on explicit `H²`.** For `g : G`, pullback along the
+compatible pair of the inner automorphism `x ↦ g⁻¹ * x * g` and the action of `g` on the
+coefficients is the identity of `H²(G, M)`. This is
+`TauCeti.ContinuousCohomology.map_eq_id_of_inner`, read through the degree-two comparison. -/
+theorem explicitMap2_eq_self_of_inner [LocallyCompactSpace G] (g : G) (φ : G →ₜ* G)
+    (hφ : ∀ x, φ x = g⁻¹ * x * g)
+    (f : M →+ M) (hf : ∀ m, f m = g • m) (hfc : Continuous f)
+    (hequiv : ∀ (h : G) (m : M), f (φ h • m) = h • f m) (x : H2 G M) :
+    explicitMap2 G M G M φ f hfc hequiv x = x := by
+  have hF (m : M) : (ofDiscreteModulePair (φ : G →* G) f.toIntLinearMap
+      fun h m ↦ hequiv h m).hom m = (ofDiscreteModule ℤ G M).ρ g m :=
+    (ofDiscreteModulePair_hom_apply (φ : G →* G) f.toIntLinearMap (fun h m ↦ hequiv h m) m).trans
+      ((hf m).trans (ofDiscreteModule_ρ_apply_apply g m).symm)
+  apply (explicitH2AddEquivContinuousCohomology G M).injective
+  rw [← explicitH2AddEquivContinuousCohomology_map G M G M φ f hequiv x,
+    TauCeti.ContinuousCohomology.map_eq_id_of_inner g φ hφ _ hF 2]
+  rfl
+
+end TauCeti.ContCohomology

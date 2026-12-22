@@ -1,0 +1,135 @@
+/-
+Copyright (c) 2026 The Tau Ceti contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The Tau Ceti contributors
+-/
+module
+
+public import Mathlib.NumberTheory.NumberField.Basic
+public import Mathlib.RingTheory.Discriminant
+public import Mathlib.RingTheory.Trace.Basic
+import TauCeti.FieldTheory.Minpoly
+public import Backport.Patch.Mathlib.RingTheory.Int.Basic
+public import Backport.Patch.Mathlib.RingTheory.Localization.NumDen
+public import Backport.Patch.Mathlib.RingTheory.Trace.Basic
+
+
+/-!
+This file collects reusable trace facts for field extensions.
+
+* `NumberField.trace_eq_zero_of_sq_ratCast`: the number-field
+  specialization saying that `x² ∈ ℚ`, `x ∉ ℚ` implies `Tr x = 0`.
+* `TauCeti.Algebra.trace_eq_zero_of_sq_algebraMap_of_not_mem_range`: the corresponding
+  trace-vanishing statement for any field extension.
+* `TauCeti.Algebra.discr_one_elem_eq_trace_sq_sub_four_mul_norm`: in a quadratic algebra, the
+  trace-form discriminant of `{1, x}` is `tr(x)² - 4 N(x)`.
+* `TauCeti.Algebra.discr_one_elem_eq_of_sq_algebraMap`: in a quadratic extension, the
+  trace-form discriminant of the square-root basis `{1, x}` is `4a` when `x² = a` and
+  `x ∉ F`.
+* `TauCeti.Algebra.exists_trace_mul_ne_zero`: in a finite separable extension, a nonzero `x`
+  has some `y` with `Tr (x * y) ≠ 0`.
+
+Migrated from
+[kim-em/erdos-unit-distance](https://github.com/kim-em/erdos-unit-distance), the
+formalization of L. Alpöge's disproof of the uniform-constant Erdős unit-distance
+conjecture, where these trace facts supported square-root basis computations over number fields.
+-/
+
+public section
+
+open Module Polynomial
+
+namespace TauCeti
+
+namespace Algebra
+
+/-- In a field extension, an element outside the base field whose square lies in the
+base field has trace zero (in an infinite-dimensional extension, every trace is zero). -/
+theorem trace_eq_zero_of_sq_algebraMap_of_not_mem_range {F L : Type*} [Field F] [Field L]
+    [Algebra F L] {x : L} {r : F}
+    (hx2 : x ^ 2 = algebraMap F L r) (hx : x ∉ (algebraMap F L).range) :
+    Algebra.trace F L x = 0 := by
+  by_cases hfd : FiniteDimensional F L
+  swap
+  · rw [Algebra.trace_eq_zero_of_not_exists_basis F ?_, LinearMap.zero_apply]
+    · rintro ⟨s, ⟨b⟩⟩
+      exact hfd (Module.Finite.of_basis b)
+  have haeval : aeval x (X ^ 2 - C r : F[X]) = 0 := by simp [hx2]
+  have hdvd : minpoly F x ∣ (X ^ 2 - C r) := minpoly.dvd F x haeval
+  have hint : IsIntegral F x := Algebra.IsIntegral.isIntegral x
+  have hne : (X ^ 2 - C r : F[X]) ≠ 0 := Polynomial.X_pow_sub_C_ne_zero (by norm_num) r
+  have hdeg2 : (minpoly F x).natDegree = 2 := by
+    have hle : (minpoly F x).natDegree ≤ 2 := by
+      have := Polynomial.natDegree_le_of_dvd hdvd hne
+      simpa [Polynomial.natDegree_X_pow_sub_C] using this
+    have hge : 2 ≤ (minpoly F x).natDegree := by
+      by_contra h
+      rw [not_le] at h
+      interval_cases hh : (minpoly F x).natDegree
+      · exact (minpoly.natDegree_pos hint).ne' hh
+      · exact hx (minpoly.natDegree_eq_one_iff.mp hh)
+    omega
+  have heq : minpoly F x = X ^ 2 - C r :=
+    minpoly_eq_X_pow_sub_C_of_pow_eq_of_natDegree_eq two_ne_zero hx2 hdeg2
+  rw [trace_eq_finrank_mul_minpoly_nextCoeff, heq]
+  have hnc : (X ^ 2 - C r : F[X]).nextCoeff = 0 := by
+    rw [Polynomial.nextCoeff_of_natDegree_pos
+      (by rw [Polynomial.natDegree_X_pow_sub_C]; norm_num)]
+    simp [Polynomial.coeff_X_pow]
+  rw [hnc]; simp
+
+section IsQuadraticExtension
+
+variable {R S : Type*} [CommRing R] [Nontrivial R] [CommRing S] [Algebra R S]
+  [Algebra.IsQuadraticExtension R S]
+
+/-- In a quadratic algebra `S / R`, the trace-form discriminant of the pair `{1, x}` is the
+discriminant `tr(x)² - 4 N(x)` of the characteristic polynomial `X² - tr(x) X + N(x)` of `x`.
+No hypothesis on `x` is needed: for `x ∈ R` both sides vanish. -/
+theorem discr_one_elem_eq_trace_sq_sub_four_mul_norm (x : S) :
+    Algebra.discr R ![1, x] = Algebra.trace R S x ^ 2 - 4 * Algebra.norm R x := by
+  have hx2 : x * x = Algebra.trace R S x • x - algebraMap R S (Algebra.norm R x) := by
+    rw [← pow_two, Algebra.IsQuadraticExtension.sq_eq_trace_smul_sub_norm R]
+  have h1 : Algebra.trace R S 1 = 2 := by
+    rw [← map_one (algebraMap R S), Algebra.trace_algebraMap,
+      Algebra.IsQuadraticExtension.finrank_eq_two R S, two_nsmul, one_add_one_eq_two]
+  rw [Algebra.discr_def, Matrix.det_fin_two]
+  simp only [Algebra.traceMatrix_apply, Algebra.traceForm_apply, Matrix.cons_val_zero,
+    Matrix.cons_val_one, mul_one, one_mul, hx2, map_sub, map_smul, smul_eq_mul, h1]
+  rw [← mul_one (algebraMap R S (Algebra.norm R x)), ← Algebra.smul_def, map_smul, h1,
+    smul_eq_mul]
+  ring
+
+end IsQuadraticExtension
+
+variable {F L : Type*} [Field F] [Field L] [Algebra F L]
+
+/-- For a quadratic extension `L / F` and an element `x ∉ F` whose square is `a ∈ F`, the
+trace-form discriminant of the square-root basis `{1, x}` equals `4 a`. -/
+theorem discr_one_elem_eq_of_sq_algebraMap {x : L} {a : F} (hfin : finrank F L = 2)
+    (hx2 : x ^ 2 = algebraMap F L a) (hx : x ∉ (algebraMap F L).range) :
+    Algebra.discr F ![1, x] = 4 * a := by
+  have : Algebra.IsQuadraticExtension F L := ⟨hfin⟩
+  have htr0 : Algebra.trace F L x = 0 :=
+    trace_eq_zero_of_sq_algebraMap_of_not_mem_range hx2 hx
+  have hnorm : algebraMap F L (Algebra.norm F x) = algebraMap F L (-a) := by
+    have := Algebra.IsQuadraticExtension.sq_eq_trace_smul_sub_norm F x
+    rw [htr0, zero_smul, zero_sub, hx2] at this
+    rw [map_neg, this, neg_neg]
+  rw [discr_one_elem_eq_trace_sq_sub_four_mul_norm, htr0,
+    (algebraMap F L).injective hnorm]
+  ring
+
+end Algebra
+
+end TauCeti
+
+namespace NumberField
+
+/-- In a number field, an irrational element whose square is rational has trace zero. -/
+theorem trace_eq_zero_of_sq_ratCast {K : Type*} [Field K] [NumberField K]
+    {x : K} {r : ℚ} (hx2 : x ^ 2 = algebraMap ℚ K r) (hx : x ∉ (algebraMap ℚ K).range) :
+    Algebra.trace ℚ K x = 0 :=
+  TauCeti.Algebra.trace_eq_zero_of_sq_algebraMap_of_not_mem_range hx2 hx
+
+end NumberField

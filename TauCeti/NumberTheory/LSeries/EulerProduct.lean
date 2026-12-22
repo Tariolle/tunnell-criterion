@@ -1,0 +1,164 @@
+/-
+Copyright (c) 2026 The Tau Ceti contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The Tau Ceti contributors
+-/
+module
+
+public import Mathlib.NumberTheory.EulerProduct.Basic
+public import Mathlib.NumberTheory.LSeries.Basic
+public import TauCeti.Topology.Algebra.InfiniteSum.LinearRecurrence
+import Mathlib.Analysis.SpecialFunctions.Log.Summable
+import Mathlib.Data.Nat.Prime.Int
+public import Backport.Patch.Mathlib.Analysis.Calculus.ContDiff.RCLike
+public import Backport.Patch.Mathlib.Analysis.SpecialFunctions.Pow.Complex
+public import Backport.Patch.Mathlib.Data.Nat.Squarefree
+public import Backport.Patch.Mathlib.LinearAlgebra.Dimension.DivisionRing
+public import Backport.Patch.Mathlib.LinearAlgebra.Matrix.GeneralLinearGroup.Defs
+public import Backport.Patch.Mathlib.MeasureTheory.MeasurableSpace.Embedding
+public import Backport.Patch.Mathlib.Topology.Algebra.ContinuousAffineEquiv
+public import Backport.Patch.Mathlib.Topology.Homeomorph.Quotient
+
+
+/-!
+Let `a : ℕ → ℂ` be multiplicative on coprime arguments with `a 1 = 1`, and suppose that along the
+powers of every prime `p` its values obey the second-order recurrence
+
+`a (p ^ (r + 2)) = a p * a (p ^ (r + 1)) - c p * a (p ^ r)`.
+
+Wherever the L-series of `a` converges absolutely, it is then the Euler product
+
+`L(a, s) = ∏_p (1 - a p * p ^ (-s) + c p * p ^ (-2 s))⁻¹`.
+
+At each prime, the quadratic factor times the sum of the prime-power terms is `1`. Thus each
+factor is nonzero, and its inverse is the local contribution to the Euler product.
+
+This is the shape of the L-function of a normalized Hecke eigenform, where `c p = χ(p) p^(k-1)`
+(Diamond–Shurman, Theorem 5.9.2), and it covers the completely multiplicative case `c = 0`.
+
+Restricting `a` to the indices prime to a modulus `Q` keeps the recurrence, with `c` restricted
+in the same way, so its L-series is the Euler product over the primes `p ∤ Q`; for `Q ≠ 0` it is
+`L(a, s)` times the finitely many quadratic factors at the primes `p ∣ Q`.
+
+Where the L-series converges absolutely and no local factor vanishes, `L(a, s) ≠ 0`: the Euler
+product is then an absolutely convergent product of nonzero factors. Under the recurrence the
+local factors never vanish, so the L-series is nonzero throughout its region of absolute
+convergence.
+
+* `TauCeti.LSeries.localFactor_mul_tsum_term_prime_pow_eq_one_of_recurrence`: the factor
+  identity.
+* `TauCeti.LSeries.tsum_term_prime_pow_eq_inv_of_recurrence`: the prime-power sum is the
+  inverse factor.
+* `TauCeti.LSeries.localFactor_ne_zero_of_recurrence`: each quadratic factor is nonzero.
+* `TauCeti.LSeries.LSeries_eulerProduct_hasProd_of_recurrence`: the Euler product, as a
+  `HasProd`.
+* `TauCeti.LSeries.LSeries_eulerProduct_tprod_of_recurrence`: the same, as an equality with
+  `∏'`.
+* `TauCeti.LSeries.LSeries_eulerProduct_of_recurrence`: the same, as convergence of the finite
+  partial products over `Nat.primesBelow n`.
+* `TauCeti.LSeries.LSeries_coprime_eulerProduct_hasProd_of_recurrence`: the Euler product of
+  the coefficients prime to a modulus `Q`, over the primes `p ∤ Q`.
+* `TauCeti.LSeries.LSeries_coprime_eq_mul_prod_of_recurrence`: for `Q ≠ 0`, the L-series of
+  the coefficients prime to `Q` is `L(a, s)` times the quadratic factors at the primes `p ∣ Q`.
+* `TauCeti.LSeries.LSeries_ne_zero_of_tsum_term_prime_pow_ne_zero`: for a multiplicative `a` with
+  absolutely convergent L-series, `L(a, s) ≠ 0` as soon as no local factor vanishes.
+* `TauCeti.LSeries.LSeries_ne_zero_of_recurrence`: under the recurrence, `L(a, s) ≠ 0` wherever
+  the L-series converges absolutely.
+
+* [F. Diamond and J. Shurman, *A first course in modular forms*][diamondshurman2005],
+  §5.9.
+-/
+
+public section
+
+open LSeries Nat Filter Topology
+
+namespace TauCeti.LSeries
+
+variable {a c : ℕ → ℂ} {s : ℂ}
+
+/-- An L-series term at a power of a nonzero index, written as a coefficient times a power of
+the index's Dirichlet weight. -/
+theorem term_pow (p : ℕ) (hp : p ≠ 0) (e : ℕ) :
+    term a s (p ^ e) = a (p ^ e) * ((p : ℂ) ^ (-s)) ^ e := by
+  rw [term_of_ne_zero (pow_ne_zero e hp), cast_pow,
+    ← Complex.natCast_cpow_natCast_mul, Complex.cpow_nat_mul, Complex.cpow_neg, inv_pow,
+    div_eq_mul_inv]
+
+/-- The quadratic factor times the sum over powers of a prime is `1` whenever the
+prime-power coefficients satisfy the second-order recurrence. -/
+theorem localFactor_mul_tsum_term_prime_pow_eq_one_of_recurrence (h₁ : a 1 = 1) (p : Primes)
+    (hrec : ∀ r : ℕ,
+      a (p ^ (r + 2)) = a p * a (p ^ (r + 1)) - c p * a (p ^ r))
+    (hs : Summable (fun e : ℕ ↦ term a s (p ^ e))) :
+    (1 - a p * (p : ℂ) ^ (-s) + c p * (p : ℂ) ^ (-2 * s)) *
+      (∑' e : ℕ, term a s (p ^ e)) = 1 := by
+  have hterm (e : ℕ) := term_pow (a := a) (s := s) p p.prop.ne_zero e
+  have key := hs.hasSum
+    |>.one_sub_add_mul_eq_of_linearRec₂ (D := a p * (p : ℂ) ^ (-s))
+      (S := c p * ((p : ℂ) ^ (-s)) ^ 2) fun r ↦ by
+        simp only [hterm, hrec r]; ring
+  rw [hterm 0, hterm 1] at key
+  -- Convert the exponent to a natural multiple before applying `Complex.cpow_nat_mul`.
+  have hexponent : -2 * s = (2 : ℕ) * -s := by push_cast; ring
+  rw [hexponent, Complex.cpow_nat_mul]
+  exact key.trans (by simp [h₁])
+
+/-- The sum over powers of a prime is the inverse quadratic Euler factor. -/
+theorem tsum_term_prime_pow_eq_inv_of_recurrence (h₁ : a 1 = 1) (p : Primes)
+    (hrec : ∀ r : ℕ,
+      a (p ^ (r + 2)) = a p * a (p ^ (r + 1)) - c p * a (p ^ r))
+    (hs : Summable (fun e : ℕ ↦ term a s (p ^ e))) :
+    ∑' e : ℕ, term a s (p ^ e) =
+      (1 - a p * (p : ℂ) ^ (-s) + c p * (p : ℂ) ^ (-2 * s))⁻¹ :=
+  eq_inv_of_mul_eq_one_right
+    (localFactor_mul_tsum_term_prime_pow_eq_one_of_recurrence h₁ p hrec hs)
+
+/-- Each quadratic Euler factor is nonzero when its prime-power series converges. -/
+theorem localFactor_ne_zero_of_recurrence (h₁ : a 1 = 1) (p : Primes)
+    (hrec : ∀ r : ℕ,
+      a (p ^ (r + 2)) = a p * a (p ^ (r + 1)) - c p * a (p ^ r))
+    (hs : Summable (fun e : ℕ ↦ term a s (p ^ e))) :
+    1 - a p * (p : ℂ) ^ (-s) + c p * (p : ℂ) ^ (-2 * s) ≠ 0 :=
+  left_ne_zero_of_mul_eq_one
+    (localFactor_mul_tsum_term_prime_pow_eq_one_of_recurrence h₁ p hrec hs)
+
+/-- The L-series terms of a coefficient sequence multiplicative on nonzero coprime arguments
+are themselves multiplicative on coprime arguments. -/
+theorem term_mul_of_coprime
+    (hmul : ∀ {m n : ℕ}, m ≠ 0 → n ≠ 0 → m.Coprime n → a (m * n) = a m * a n)
+    {m n : ℕ} (hmn : m.Coprime n) : term a s (m * n) = term a s m * term a s n := by
+  rcases eq_or_ne m 0 with rfl | hm
+  · simp
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp
+  rw [term_of_ne_zero (mul_ne_zero hm hn), term_of_ne_zero hm, term_of_ne_zero hn,
+    hmul hm hn hmn,
+    cast_mul, Complex.natCast_mul_natCast_cpow, mul_div_mul_comm]
+
+/-- **The Euler product with quadratic local factors.** Let `a : ℕ → ℂ` satisfy `a 1 = 1`, be
+multiplicative on nonzero coprime arguments, and obey the recurrence
+`a (p ^ (r + 2)) = a p * a (p ^ (r + 1)) - c p * a (p ^ r)` along the powers of every prime `p`.
+Where its L-series converges absolutely,
+
+`∏_p (1 - a p * p ^ (-s) + c p * p ^ (-2 s))⁻¹ = L(a, s)`. -/
+theorem LSeries_eulerProduct_hasProd_of_recurrence (h₁ : a 1 = 1)
+    (hmul : ∀ {m n : ℕ}, m ≠ 0 → n ≠ 0 → m.Coprime n → a (m * n) = a m * a n)
+    (hrec : ∀ p : ℕ, p.Prime → ∀ r : ℕ,
+      a (p ^ (r + 2)) = a p * a (p ^ (r + 1)) - c p * a (p ^ r))
+    (hs : LSeriesSummable a s) :
+    HasProd (fun p : Primes ↦ (1 - a p * (p : ℂ) ^ (-s) + c p * (p : ℂ) ^ (-2 * s))⁻¹)
+      (LSeries a s) := by
+  have hlocal (p : Primes) : ∑' e : ℕ, term a s (p ^ e) =
+      (1 - a p * (p : ℂ) ^ (-s) + c p * (p : ℂ) ^ (-2 * s))⁻¹ := by
+    exact tsum_term_prime_pow_eq_inv_of_recurrence h₁ p (hrec p p.prop)
+      (hs.comp_injective (Nat.pow_right_injective p.prop.two_le))
+  have H := EulerProduct.eulerProduct_hasProd (by simp [h₁])
+    (term_mul_of_coprime hmul) hs.norm (term_zero a s)
+  rwa [funext hlocal] at H
+
+/-! ### Removing the Euler factors at the primes dividing a modulus -/
+
+/-! ### Nonvanishing -/
+
+end TauCeti.LSeries

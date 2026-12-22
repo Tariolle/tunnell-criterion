@@ -1,0 +1,197 @@
+/-
+Copyright (c) 2026 The Tau Ceti contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The Tau Ceti contributors
+-/
+module
+
+-- Proof-only: supplies integral-closure constructions and integrality transitivity.
+-- The statements only need the public imports above.
+
+public import Mathlib.RingTheory.Finiteness.Defs
+public import Mathlib.RingTheory.IntegralClosure.IntegrallyClosed
+public import Mathlib.RingTheory.IntegralClosure.IsIntegral.Basic
+import Mathlib.RingTheory.Adjoin.Basic
+import Mathlib.RingTheory.IntegralClosure.IsIntegralClosure.Basic
+import Mathlib.RingTheory.Polynomial.ScaleRoots
+import Mathlib.Tactic.ComputeDegree
+import TauCeti.Algebra.Module.Submodule.MultiplierRing
+public import Backport.Patch.Mathlib.LinearAlgebra.Dimension.DivisionRing
+public import Backport.Patch.Mathlib.RingTheory.IntegralClosure.IsIntegralClosure.Basic
+
+
+/-!
+Integrality lemmas complementing Mathlib's `IsIntegral` API: clearing denominators of integral
+elements by powers of a fixed element, module-finiteness from finitely many integral generators,
+and a variant of Mathlib's `isIntegral_trans` without a scalar tower. Mathlib's lemma transfers
+integrality down a tower `R → A → B`; the variant here only requires every element of the middle
+ring `P` to become integral over `R` once mapped into the ring `L` where the element lives, which
+is what happens when `R` and `P` both sit inside `L` without either being an algebra over the
+other.
+
+* `IsIntegral.pow_add_mul_mul`, `IsIntegral.pow_mul_add`, `IsIntegral.pow_mul_mul_pow`,
+  `IsIntegral.pow_mul_of_le`, `IsIntegral.pow_mul_sum`, `IsIntegral.pow_sum_mul_prod`: if
+  `δ ^ a * α` is integral, the powers of `δ` that clear the denominators of products, sums
+  (over a finite set `s`) and powers of such elements, and every larger power of an integral `δ`.
+* `IsIntegral.exists_isIntegral_algebraMap_pow_mul`: if each element of `A` times a power of `r`
+  is integral over `P`, every element of an `A`-algebra integral over `A` becomes integral over
+  `P` after multiplication by a power of `r`.
+* `RingHom.IsIntegralElem.isIntegral_of_range_le`: an element integral over an algebra map
+  `ψ : R →ₐ[k] K` is integral over every subalgebra containing the range of `ψ`.
+* `AlgHom.finite_of_adjoin_eq_top`: an `R`-algebra morphism `f : B →ₐ[R] A` is module-finite when
+  `A` is generated as an `R`-algebra by a finite set of elements integral over `B` via `f`.
+* `IsIntegral.natCast_pow_mul_pow`: if `b x` is integral over `R` for a natural number
+  `b`, then so is `b ^ n x ^ j` for `j ≤ n`.
+* `Set.Finite.fg_adjoin_of_pairwise_commute`: finitely many pairwise commuting integral
+  elements of a possibly noncommutative algebra generate a subalgebra that is a finitely generated
+  module.
+* `TauCeti.isIntegral_trans_common`: if every element of `P` becomes integral over `R` once
+  mapped into `L`, then an element of `L` integral over `P` is integral over `R`.
+* `TauCeti.dvd_of_isIntegral_div`: an element of a field extension of `A` that is a quotient of
+  elements of `A` and is integral over `A` has its numerator divisible by its denominator, when
+  `A` is integrally closed.
+* `TauCeti.isIntegral_leadingCoeff_pow_mul_aeval`: at a root `x` of `q`, the power
+  `lc(q) ^ d` clears the denominator of `p(x)` for every `p` of degree at most `d`.
+* `TauCeti.isIntegral_pow_card_mul_prod_sub`: an integral common denominator for a finite set
+  clears the denominators of the product of differences from any one of its elements.
+* `TauCeti.isIntegral_rat_of_isIntegral_natCast_mul`: if `b x` is integral over `ℤ` for some
+  `b ≠ 0`, then `x` is integral over `ℚ`.
+* `TauCeti.isIntegral_of_pow_add_pow_eq_mul_pow`: integrality from a monic power relation
+  with integral coefficients.
+* `IsIntegral.of_sq_add_mul_add_eq_zero`: if `y ^ 2 + b * y + c = 0` with `b` and `c` integral over
+  `R` and commuting with each other, then `y` is integral over `R`. The algebra need not be
+  commutative, and `y` need not commute with `b` or `c`.
+* `Algebra.IsIntegral.of_finrank_pos`: a free algebra of positive finite rank over a commutative
+  ring with the strong rank condition is integral.
+* `Subalgebra.isUnit_iff_isUnit_val_of_isIntegral`: an element of a subalgebra of an integral
+  `O`-algebra `B` is a unit in the subalgebra if and only if it is a unit in `B`.
+
+In a commutative algebra, a root of a monic quadratic with integral coefficients is integral; this
+is a case of Mathlib's `IsIntegral.of_aeval_monic_of_isIntegral_coeff`.
+`IsIntegral.of_sq_add_mul_add_eq_zero` extends this to noncommutative algebras, provided that the
+two coefficients commute with each other. The root itself need not commute with the coefficients.
+The relation is stated as an equation rather than through `Polynomial.aeval`, which is the form a
+caller actually holds: a change-of-variables identity or a curve equation, rearranged by
+`linear_combination`.
+
+The subalgebra `S` generated by `b` and `c` is commutative because `b` and `c` commute. Since it
+is commutative and generated by finitely many elements that are integral over `R`, it is a finitely
+generated `R`-module (`Set.Finite.fg_adjoin_of_pairwise_commute`, which applies Mathlib's
+`fg_adjoin_of_finite` inside `S`). Right multiplication by `y` maps the finitely generated
+`R`-module `M = S + S * y`, which contains `1`, into itself, so `y` is integral over `R` by
+`Submodule.FG.isIntegral_of_forall_mul_mem` (Cayley–Hamilton, applied in the opposite algebra).
+
+For a Weierstrass equation over `R`, read in a commutative `R`-algebra, the equation is monic
+quadratic in `y`. When `x` is integral over `R`, its remaining coefficients are integral as well,
+so this criterion proves integrality of `y`. It also applies to the quadratic relations for `s` and
+`t` in a change of variables between integral Weierstrass models. Tau Ceti's original commutative
+version of this lemma was extracted from the proof of
+`WeierstrassCurve.isIntegral_y_of_equation_of_isIntegral_x` in
+`TauCeti/AlgebraicGeometry/EllipticCurve/Integrality.lean`.
+-/
+
+public section
+
+/-! ### Clearing denominators of sums, products and powers
+
+If `δ ^ a * α` is integral, then `δ ^ a` clears the denominator of `α`. The lemmas below give
+exponents that clear the denominators of sums, products and powers of such elements. They isolate
+and generalize the integrality half of the bundled size predicate `AlgSize` in Michail
+Karatarakis's formalization of Baker's theorem (`mkaratarakis/mathlib4`, branch `baker`, commit
+`1d51891b5be7ceeca95b4583cad39e0681c5e453`,
+`Mathlib/NumberTheory/Transcendental/Baker/AlgSize.lean`, Apache 2.0). -/
+
+section Denominators
+
+variable {R A : Type*} [CommRing R]
+
+variable [CommRing A] [Algebra R A] {δ α β : A} {a b : ℕ}
+
+end Denominators
+
+section
+
+open Polynomial
+
+variable {P A B : Type*} [CommRing P] [CommRing A] [Ring B] [Algebra P A] [Algebra A B]
+  [Algebra P B] [IsScalarTower P A B]
+
+end
+
+open scoped IsMulCommutative in
+/-- **Finitely many commuting integral elements generate a finite subalgebra.** If `s` is a finite
+set of pairwise commuting elements of an `R`-algebra `A`, each integral over `R`, then the
+subalgebra they generate is a finitely generated `R`-module. The algebra `A` need not be
+commutative. This extends Mathlib's `fg_adjoin_of_finite`, which requires `A` to be
+commutative. -/
+theorem Set.Finite.fg_adjoin_of_pairwise_commute {R A : Type*} [CommRing R] [Ring A]
+    [Algebra R A] {s : Set A} (hfs : s.Finite) (hcomm : s.Pairwise Commute)
+    (his : ∀ x ∈ s, IsIntegral R x) :
+    (Subalgebra.toSubmodule (Algebra.adjoin R s)).FG := by
+  -- Apply Mathlib's `fg_adjoin_of_finite` inside the subalgebra `S` generated by `s`, which is
+  -- commutative, and map the result back to `A`.
+  let S := Algebra.adjoin R s
+  have : IsMulCommutative S := Algebra.isMulCommutative_adjoin R hcomm
+  have := fg_adjoin_of_finite (R := R) (hfs.preimage Subtype.val_injective.injOn) fun x hx ↦ by
+    rw [← isIntegral_algHom_iff S.val Subtype.val_injective, Subalgebra.coe_val]
+    exact his x (Set.mem_preimage.mp hx)
+  rw [Algebra.adjoin_adjoin_coe_preimage] at this
+  simpa only [← Subalgebra.map_toSubmodule, Algebra.map_top, Subalgebra.range_val] using
+    this.map S.val.toLinearMap
+
+namespace TauCeti
+
+/-- An element of a field extension of `A` that is a quotient of elements of `A` and is integral
+over `A` has its numerator divisible by its denominator, when `A` is integrally closed. -/
+theorem dvd_of_isIntegral_div
+    {A L : Type*} [CommRing A]
+    [IsIntegrallyClosed A] [Field L] [Algebra A L] [FaithfulSMul A L] {a d : A} (hd : d ≠ 0)
+    (h : IsIntegral A (algebraMap A L a / algebraMap A L d)) : d ∣ a := by
+  have hinj : Function.Injective (algebraMap A L) := FaithfulSMul.algebraMap_injective A L
+  have : IsDomain A := hinj.isDomain (algebraMap A L)
+  let f : FractionRing A →ₐ[A] L := IsFractionRing.liftAlgHom (g := Algebra.ofId A L) hinj
+  have hf : Function.Injective f := (f : FractionRing A →+* L).injective
+  have hdF : algebraMap A (FractionRing A) d ≠ 0 := fun h' =>
+    hd (IsFractionRing.injective A (FractionRing A) (by rw [h', map_zero]))
+  have hw : f (algebraMap A (FractionRing A) a / algebraMap A (FractionRing A) d) =
+      algebraMap A L a / algebraMap A L d := by
+    rw [map_div₀, AlgHom.commutes, AlgHom.commutes]
+  obtain ⟨e, he⟩ := IsIntegrallyClosed.isIntegral_iff.mp ((isIntegral_algHom_iff f hf).mp (hw ▸ h))
+  refine ⟨e, IsFractionRing.injective A (FractionRing A) ?_⟩
+  rw [map_mul, he, mul_div_cancel₀ _ hdF]
+
+end TauCeti
+
+/-- **If `y ^ 2 + b * y + c = 0` with `b` and `c` integral over `R` and commuting with each other,
+then `y` is integral over `R`.**
+`y`, `b` and `c` live in an arbitrary `R`-algebra `A`, which need not be commutative, and `y`
+need not commute with `b` or `c`. The relation is an equation in `A` rather than a statement about
+`Polynomial.aeval`, so a caller supplies whatever identity it already holds. -/
+theorem IsIntegral.of_sq_add_mul_add_eq_zero {R A : Type*} [CommRing R] [Ring A] [Algebra R A]
+    {b c y : A} (hb : IsIntegral R b) (hc : IsIntegral R c) (hbc : Commute b c)
+    (h : y ^ 2 + b * y + c = 0) : IsIntegral R y := by
+  -- The subalgebra `S` generated by `b` and `c` is finite over `R`, because `b` and `c` are
+  -- integral and commute with each other.
+  let S := Algebra.adjoin R {b, c}
+  have hS : (Subalgebra.toSubmodule S).FG :=
+    (Set.toFinite {b, c}).fg_adjoin_of_pairwise_commute
+      (Set.pairwise_pair_of_symm_of_refl.mpr hbc)
+      (by simpa only [Set.forall_mem_insert, Set.forall_mem_singleton] using And.intro hb hc)
+  have hbS : b ∈ S := Algebra.subset_adjoin (Set.mem_insert b {c})
+  have hcS : c ∈ S := Algebra.subset_adjoin (Set.mem_insert_of_mem b (Set.mem_singleton c))
+  -- Right multiplication by `y` preserves the finitely generated `R`-module `M = S + S * y`,
+  -- which contains `1`.
+  let M := Subalgebra.toSubmodule S ⊔ (Subalgebra.toSubmodule S).map (LinearMap.mulRight R y)
+  refine (hS.sup (hS.map _)).isIntegral_of_forall_mul_mem (M := M)
+    (Submodule.mem_sup_left (S.mem_toSubmodule.mpr S.one_mem)) fun m hm ↦ ?_
+  obtain ⟨s, hs, _, hty, rfl⟩ := Submodule.mem_sup.mp hm
+  obtain ⟨t, ht, rfl⟩ := Submodule.mem_map.mp hty
+  rw [Subalgebra.mem_toSubmodule] at hs ht
+  have hy : y * y = -c - b * y := by
+    rw [← pow_two]; exact eq_sub_of_add_eq (eq_neg_of_add_eq_zero_left h)
+  have : (s + t * y) * y = -(t * c) + (s - t * b) * y := by
+    simp only [add_mul, sub_mul, mul_sub, mul_neg, mul_assoc, hy]; abel
+  rw [LinearMap.mulRight_apply, this]
+  refine Submodule.add_mem_sup (S.mem_toSubmodule.mpr (neg_mem (S.mul_mem ht hcS))) ?_
+  simpa only [LinearMap.mulRight_apply] using Submodule.mem_map_of_mem
+    (f := LinearMap.mulRight R y) (S.mem_toSubmodule.mpr (sub_mem hs (S.mul_mem ht hbS)))

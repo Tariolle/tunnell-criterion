@@ -1,0 +1,46 @@
+name = "TunnellPort"
+defaultTargets = ["TunnellPort"]
+allowNonModules = true
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "d13f23b723b8a846827a245b89c10fc7d3f11612"
+
+[[lean_lib]]
+name = "TauCeti"
+globs = ["TauCeti.+"]
+
+[[lean_lib]]
+name = "TauTrack"
+globs = ["TauTrack.+"]
+leanOptions = { autoImplicit = false, relaxedAutoImplicit = false, pp.unicode.fun = true }
+
+[[lean_lib]]
+name = "TunnellPort"
+globs = ["TunnellPort.+"]
+leanOptions = { autoImplicit = false, relaxedAutoImplicit = false, pp.unicode.fun = true }
+
+# Mathlib 31ce06ea declarations that Mathlib d13f23b7 lacks.
+[[lean_lib]]
+name = "Backport"
+globs = ["Backport.+"]
+leanOptions = { autoImplicit = false, relaxedAutoImplicit = false }
+
+# OpenAI's proof of weak BSD, unmodified (submodule `openai-math`, commit 25d68c07). These are the
+# options its own lakefile sets for the modules that `OAI.NumberTheory.BSD.WeakBSD` imports.
+[[lean_lib]]
+name = "OAI"
+srcDir = "openai-math/lean"
+leanOptions = { autoImplicit = false }
+
+[[lean_lib]]
+name = "OAI.NumberTheory.BSD.RADCOM"
+srcDir = "openai-math/lean"
+leanOptions = { autoImplicit = false, backward.isDefEq.respectTransparency = false, backward.inferInstanceAs.wrap.reuseSubInstances = false }
+
+[[lean_lib]]
+name = "OAI.NumberTheory.BSD.RADCOM.Chase"
+srcDir = "openai-math/lean"
+leanOptions = { autoImplicit = false, backward.isDefEq.respectTransparency = false, backward.inferInstanceAs.wrap.reuseSubInstances = false }
+precompileModules = true

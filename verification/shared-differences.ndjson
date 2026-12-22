@@ -1,0 +1,1 @@
+{"action":"drop","name":"WeierstrassCurve.Affine.Rat.weakBSD","kind":"thm","ours_kind":"axiom","identical":false,"differences":["all","isUnsafe","value","kind"]}

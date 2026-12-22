@@ -1,0 +1,4 @@
+[submodule "openai-math"]
+	path = openai-math
+	url = https://github.com/openai/math
+	shallow = true

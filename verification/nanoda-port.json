@@ -1,0 +1,36 @@
+{
+  "export_file_path": "port.ndjson",
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "unpermitted_axiom_hard_error": true,
+  "num_threads": 1,
+  "nat_extension": true,
+  "string_extension": true,
+  "pp_declars": [
+    "CongruentNumber.congruentNumber",
+    "CongruentNumber.A",
+    "CongruentNumber.B",
+    "CongruentNumber.C",
+    "CongruentNumber.D",
+    "CongruentNumber.Tunnell_odd",
+    "CongruentNumber.Tunnell_even",
+    "CongruentNumber.Tunnell_odd_converse",
+    "CongruentNumber.Tunnell_even_converse",
+    "WeierstrassCurve.Affine.Rat.weakBSD"
+  ],
+  "pp_options": {
+    "all": false,
+    "explicit": false,
+    "universes": false,
+    "notation": true,
+    "proofs": false,
+    "indent": 2,
+    "width": 100,
+    "declar_sep": "\n\n"
+  },
+  "pp_to_stdout": true,
+  "print_success_message": true
+}

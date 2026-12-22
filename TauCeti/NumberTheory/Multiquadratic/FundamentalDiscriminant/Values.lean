@@ -1,0 +1,121 @@
+/-
+Copyright (c) 2026 The Tau Ceti contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The Tau Ceti contributors
+-/
+module
+
+public import TauCeti.NumberTheory.Multiquadratic.FundamentalDiscriminant.Character
+public import TauCeti.NumberTheory.Multiquadratic.FundamentalDiscriminant.OfSquarefree
+public import Mathlib.Basic.Real.Basic
+public import TauCeti.NumberTheory.LegendreSymbol.KroneckerSymbol
+import Mathlib.Tactic.NormNum.LegendreSymbol
+import Mathlib.Algebra.Group.Even
+import Mathlib.Algebra.BigOperators.Group.Finset.Defs
+import TauCeti.NumberTheory.LegendreSymbol.JacobiSymbol
+public import Backport.Patch.Mathlib.Algebra.Order.Group.Cyclic
+public import Backport.Patch.Mathlib.Analysis.SpecialFunctions.Complex.Log
+public import Backport.Patch.Mathlib.CategoryTheory.Comma.StructuredArrow.Basic
+public import Backport.Patch.Mathlib.CategoryTheory.Endomorphism
+public import Backport.Patch.Mathlib.CategoryTheory.Limits.Shapes.BinaryProducts.BinaryFan
+public import Backport.Patch.Mathlib.CategoryTheory.Limits.Shapes.WidePullbacks
+public import Backport.Patch.Mathlib.Data.Nat.Squarefree
+public import Backport.Patch.Mathlib.LinearAlgebra.AffineSpace.AffineEquiv
+public import Backport.Patch.Mathlib.LinearAlgebra.AffineSpace.AffineSubspace.Defs
+public import Backport.Patch.Mathlib.NumberTheory.LegendreSymbol.QuadraticChar.Basic
+public import Backport.Patch.Mathlib.RingTheory.FractionalIdeal.Basic
+public import Backport.Patch.Mathlib.RingTheory.Int.Basic
+public import Backport.Patch.Mathlib.RingTheory.Localization.NumDen
+public import Backport.Patch.Mathlib.RingTheory.Trace.Basic
+public import Backport.Patch.Mathlib.RingTheory.Valuation.ValuativeRel.Basic
+
+
+/-!
+The primitive character `fundamentalDiscriminantChar D hD` is the Kronecker character
+`TauCeti.kroneckerChar` of `D`. At an odd natural number `n` its value is `jacobiSym D n`, including
+zero when `n` is not coprime to `D`. At even arguments the Jacobi symbol need not agree with the
+character. Since `fundamentalDiscriminant d` differs from `d` by `1` or `4`, its Jacobi symbol and
+quadratic-residue status modulo odd arguments, as well as its Legendre symbol at odd primes,
+coincide with those of `d`; so for squarefree `d` the character of `fundamentalDiscriminant d`
+takes the value `legendreSym p d` at every odd prime `p`.
+At odd arguments `D` may likewise be replaced by its squarefree part `d`, since `D` is `d` or
+`4 * d`; so the character is the Jacobi symbol `(d / n)` of the radicand of its quadratic field.
+
+This file also identifies the characters of prime discriminants, including `-4`, `-3`, `8`,
+and `-8`, and proves multiplicativity in coprime fundamental discriminants.
+
+For the classical Kronecker convention, see K. Ireland and M. Rosen, *A Classical Introduction
+to Modern Number Theory*, Chapter 6, and J. Voight, *Quaternion Algebras*, §24.3.3.
+-/
+
+public section
+
+namespace TauCeti.Multiquadratic
+
+-- Simplify these integer evaluations before reducing their casts.
+/-- A prime discriminant gives its previously defined prime-discriminant character. -/
+@[simp↓]
+theorem fundamentalDiscriminantChar_apply_primeDiscriminant {P : ℤ}
+    (hP : IsPrimeDiscriminant P) (n : ℤ) :
+    fundamentalDiscriminantChar P hP.isFundamentalDiscr n = primeDiscriminantCharFun P n := by
+  rw [fundamentalDiscriminantChar_apply_int hP.isFundamentalDiscr
+    (s := {P}) (by simpa using hP) (by simp), genusCharFun_singleton]
+
+/-- Characters multiply with coprime fundamental discriminants, at every integer, including
+arguments at which one of the characters vanishes. -/
+theorem fundamentalDiscriminantChar_mul {D E : ℤ} (hD : Int.IsFundamentalDiscr D)
+    (hE : Int.IsFundamentalDiscr E) (hcop : IsCoprime D E) (n : ℤ) :
+    fundamentalDiscriminantChar (D * E) (hD.mul hE hcop) n =
+      fundamentalDiscriminantChar D hD n * fundamentalDiscriminantChar E hE n := by
+  classical
+  obtain ⟨s, hs, _, hsprod⟩ := hD.exists_finset_primeDiscriminant
+  obtain ⟨t, ht, _, htprod⟩ := hE.exists_finset_primeDiscriminant
+  have hdisj : Disjoint s t := by
+    apply Finset.disjoint_left.mpr
+    intro P hPs hPt
+    have hPD : P ∣ D := hsprod ▸ Finset.dvd_prod_of_mem id hPs
+    have hPE : P ∣ E := htprod ▸ Finset.dvd_prod_of_mem id hPt
+    have hu := Int.isUnit_iff_natAbs_eq.mp (hcop.isUnit_of_dvd' hPD hPE)
+    exact (hs P hPs).one_lt_natAbs.ne' hu
+  have hst : ∀ P ∈ s ∪ t, IsPrimeDiscriminant P := by
+    simpa only [Finset.mem_union, or_imp, forall_and] using And.intro hs ht
+  have hprod : ∏ P ∈ s ∪ t, P = D * E := by
+    rw [Finset.prod_union hdisj, hsprod, htprod]
+  rw [fundamentalDiscriminantChar_apply_int (hD.mul hE hcop) hst hprod,
+    fundamentalDiscriminantChar_apply_int hD hs hsprod,
+    fundamentalDiscriminantChar_apply_int hE ht htprod]
+  simp only [genusCharFun_def, Finset.prod_union hdisj]
+
+-- Prefer these explicit evaluations to the generic prime-discriminant rule.
+/-- The character of `-4` is `χ₄` at every integer. -/
+@[simp↓ high]
+theorem fundamentalDiscriminantChar_neg_four (n : ℤ) :
+    fundamentalDiscriminantChar (-4) isPrimeDiscriminant_neg_four.isFundamentalDiscr n =
+      ZMod.χ₄ (n : ZMod 4) := by
+  rw [fundamentalDiscriminantChar_apply_primeDiscriminant isPrimeDiscriminant_neg_four,
+    primeDiscriminantCharFun_neg_four]
+
+/-- The character of `-4` vanishes at `2`. -/
+theorem fundamentalDiscriminantChar_neg_four_two (hD : Int.IsFundamentalDiscr (-4)) :
+    fundamentalDiscriminantChar (-4) hD 2 = 0 := by
+  rw [fundamentalDiscriminantChar_two]
+  decide
+
+/-- The character of `-4` takes the value `-1` at `3`. -/
+theorem fundamentalDiscriminantChar_neg_four_three (hD : Int.IsFundamentalDiscr (-4)) :
+    fundamentalDiscriminantChar (-4) hD 3 = -1 := by
+  have h := fundamentalDiscriminantChar_neg_four 3
+  rw [Int.cast_ofNat] at h
+  exact h.trans (by decide)
+
+/-- The character of `-8` is `χ₈'` at every integer. -/
+@[simp↓ high]
+theorem fundamentalDiscriminantChar_neg_eight (n : ℤ) :
+    fundamentalDiscriminantChar (-8) isPrimeDiscriminant_neg_eight.isFundamentalDiscr n =
+      ZMod.χ₈' (n : ZMod 8) := by
+  rw [fundamentalDiscriminantChar_apply_primeDiscriminant isPrimeDiscriminant_neg_eight,
+    primeDiscriminantCharFun_neg_eight]
+
+/-! The Jacobi comparison includes ramified primes and odd composite arguments. -/
+
+end TauCeti.Multiquadratic

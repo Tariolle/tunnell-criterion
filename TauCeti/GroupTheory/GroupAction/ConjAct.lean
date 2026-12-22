@@ -1,0 +1,239 @@
+/-
+Copyright (c) 2026 The Tau Ceti contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The Tau Ceti contributors
+-/
+module
+
+public import Mathlib.GroupTheory.GroupAction.ConjAct
+public import Mathlib.Algebra.Group.Subgroup.Pointwise
+public import Mathlib.Algebra.GroupWithZero.Action.End
+public import Mathlib.Data.ZMod.Defs
+import Mathlib.Algebra.Group.Subgroup.Actions
+import Mathlib.Data.ZMod.Basic
+import Mathlib.Tactic.Group
+public import Backport.Patch.Mathlib.Algebra.Ring.Prod
+public import Backport.Patch.Mathlib.GroupTheory.Index
+
+
+/-!
+A normal subgroup `N` of `G` carries the conjugation action `MulAut.conjNormal` of the whole of
+`G`. Conjugation by an element of `N` itself is inner, so a homomorphism `ψ : N →* M` to a
+*commutative* monoid cannot see it: conjugate elements of `N` have the same image in `M`.
+
+Dually, conjugation by `c` cannot move an element commuting with `c`, so such an element lies
+in `c H c⁻¹` exactly when it lies in `H`; a *central* element of `H` lies in every conjugate.
+
+A conjugate `gΓg⁻¹` sees `g` only modulo the normalizer of `Γ` on the right, and multiplying `g`
+on the left by an element of the normalizer of `Γ₁` conjugates the relative stabilizer
+`(gΓ₂g⁻¹).subgroupOf Γ₁` by that element. `TauCeti.NumberTheory.HeckeRing.StabConjugation` turns
+these into equivalences of Hecke decomposition quotients.
+
+For an action of `G` on a type, translation by `g` carries the orbits of a subgroup `H` onto the
+orbits of its conjugate `g H g⁻¹`. If the action is faithful, a point stabilizer acts faithfully
+by conjugation on every transitive normal subgroup. The stabilizer of `g • a` in a normal
+subgroup is the conjugate by `g` of the stabilizer of `a`.
+
+Monoid homomorphisms into a group carry the conjugation action in their codomain.
+Precomposition induces pullback on the quotient by this action, with identity and composition
+laws. Postcomposition by a target homomorphism is likewise functorial on the quotient, and a
+source isomorphism transports classes by pullback along its inverse. Source automorphisms act on
+that quotient by pullback along their inverses. A homomorphism from the cyclic group `ℤ/Nℤ` is
+determined by its value at the generator, so its class is the conjugacy class of that value.
+
+Source automorphisms already act on monoid homomorphisms themselves, by the based action
+`φ • ρ = ρ ∘ φ⁻¹`. It commutes with conjugation in the codomain, so the quotient map to conjugacy
+classes is equivariant. An inner automorphism `MulAut.conj g` acts on homomorphisms into a group
+by conjugation by `(ρ g)⁻¹` in the target, and fixes `ρ` exactly when `ρ g` commutes with every
+value of `ρ`.
+
+* `MonoidHom.instMulActionMulAut`: the based action `φ • ρ = ρ ∘ φ⁻¹` of `MulAut G` on `G →* K`.
+* `MonoidHom.conj_smul`: an inner automorphism acts by conjugation in the target.
+* `MonoidHom.conj_smul_eq_self_iff`: `MulAut.conj g` fixes `ρ` iff `ρ g` commutes with the image.
+* `MonoidHom.forall_conj_smul_eq_self_iff`: all inner automorphisms fix `ρ` iff the values of `ρ`
+  commute pairwise.
+* `MonoidHom.ConjugacyClass`: monoid homomorphisms modulo simultaneous conjugation.
+* `MonoidHom.conjugacyClass_eq_iff_isConj_mzmod`: two homomorphisms from `ℤ/Nℤ` are conjugate
+  exactly when their values at the generator are.
+* `MonoidHom.ConjugacyClass.pullback_id` and `MonoidHom.ConjugacyClass.pullback_comp`:
+  identity and composition of pullbacks.
+* `MonoidHom.ConjugacyClass.postcomp`: the map of conjugacy classes induced by a target
+  homomorphism, with identity and composition laws.
+* `MonoidHom.ConjugacyClass.congr`: transport of conjugacy classes along a source isomorphism.
+* `ConjAct.toConjAct_smul_eq_self_iff`: conjugation by `u` fixes `a` iff `u` and `a` commute.
+* `ConjAct.mk_eq_mk_iff_isConj`: conjugation orbits are the classes of `IsConj`.
+* `MonoidHom.map_conjNormal_val`: a homomorphism from a normal subgroup to a commutative monoid is
+  unchanged by conjugation by an element of that subgroup.
+* `MonoidHom.map_conjNormal_eq_of_inv_mul_mem`: composed with conjugation by `g`, such a
+  homomorphism depends only on the coset `g N`.
+* `MulAut.conjNormal_pow_conjNormal_pow`: if `x ^ l ∈ N`, conjugating by `x ^ i` and then by
+  `x ^ j` (`i j : Fin l`) agrees with conjugating by `x ^ (i + j)`, up to an inner automorphism of
+  `N` by a power of `x ^ l`.
+* `MulAut.conjNormal_conjNormal_of_mul_self_eq_one`: conjugation by `c` with `c * c = 1` is an
+  involution of every normal subgroup.
+* `Subgroup.conjugationAction`: the explicit conjugation action on a normal subgroup.
+* `Subgroup.inv_mul_mul_mem_conjAct_smul_iff`: conjugation preserves subgroup membership.
+* `Subgroup.mem_conjAct_smul_iff`: membership in a conjugate `g H g⁻¹`.
+* `Subgroup.map_conjAct_smul`: conjugate subgroups have the same image under a homomorphism to a
+  commutative group.
+* `Subgroup.conjAct_smul_zpowers`: the conjugate of the cyclic subgroup generated by `x` is
+  generated by the conjugate of `x`.
+* `Subgroup.mem_conjAct_smul_iff_of_commute`: an element commuting with `c` lies in `c H c⁻¹`
+  exactly when it lies in `H`; in particular a central element of `H` lies in each conjugate.
+* `Subgroup.inclusion_conj_smul`: the inclusion of a normal subgroup into a larger normal
+  subgroup commutes with conjugation.
+* `Subgroup.conjAct_smul_mul_right_of_mem_normalizer`: `(gh)Γ(gh)⁻¹ = gΓg⁻¹` when `h`
+  normalizes `Γ`.
+* `Subgroup.subgroupOf_conjAct_smul_mul_left_of_mem_normalizer`: left multiplication of `g` by an
+  element of the normalizer of `Γ₁` conjugates `(gΓ₂g⁻¹).subgroupOf Γ₁`.
+* `TauCeti.MulAction.orbitRel_smul_smul_iff_of_conjAct_smul_eq`: `g • x` and `g • y` lie in the
+  same orbit of `g H g⁻¹` exactly when `x` and `y` lie in the same orbit of `H`.
+* `TauCeti.MulAction.orbit_smul_of_conjAct_smul_eq`: the orbit of `g • x` under `g H g⁻¹` is the
+  translate by `g` of the orbit of `x` under `H`.
+* `TauCeti.MulAction.stabilizer_smul_eq_conjNormal_smul`: for a normal subgroup `N`, the
+  stabilizer of `g • a` in `N` is the conjugate by `g` of the stabilizer of `a` in `N`.
+* `Subgroup.stabilizer_conjNormal_injective`: in a faithful action, the conjugation map
+  from a point stabilizer to `MulAut N` is injective for every transitive normal subgroup `N`.
+-/
+
+public section
+
+namespace MonoidHom
+
+section MulAutAction
+
+variable {G K : Type*} [Monoid G] [Monoid K]
+
+/-- The **based action** of source automorphisms on homomorphisms, `φ • ρ = ρ ∘ φ⁻¹`. -/
+instance instMulActionMulAut : MulAction (MulAut G) (G →* K) where
+  smul φ ρ := ρ.comp φ.symm.toMonoidHom
+  one_smul _ := rfl
+  mul_smul _ _ _ := rfl
+
+/-- The based action on values. -/
+@[simp]
+theorem mulAut_smul_apply (φ : MulAut G) (ρ : G →* K) (x : G) : (φ • ρ) x = ρ (φ.symm x) :=
+  rfl
+
+end MulAutAction
+
+section InnerAction
+
+variable {G K : Type*} [Group G]
+
+end InnerAction
+
+section ConjugacyClass
+
+variable {G G' K : Type*} [Monoid G] [Monoid G'] [Group K]
+
+/-- The conjugation action on monoid homomorphisms acts in the codomain. -/
+instance instConjActMulAction : MulAction (ConjAct K) (G →* K) where
+  smul k ρ := (MulAut.conj (ConjAct.ofConjAct k)).toMonoidHom.comp ρ
+  one_smul ρ := by
+    ext x
+    -- Expand the action field in its unit law before the instance is available.
+    change (MulAut.conj (ConjAct.ofConjAct (1 : ConjAct K))) (ρ x) = ρ x
+    simp
+  mul_smul k l ρ := by
+    ext x
+    -- Expand both uses of the action field to compare the composed conjugating maps.
+    change MulAut.conj (ConjAct.ofConjAct (k * l)) (ρ x) =
+      MulAut.conj (ConjAct.ofConjAct k) (MulAut.conj (ConjAct.ofConjAct l) (ρ x))
+    simp [mul_assoc]
+
+/-- Monoid homomorphisms modulo simultaneous conjugation in the codomain. -/
+abbrev ConjugacyClass (G K : Type*) [Monoid G] [Group K] :=
+  MulAction.orbitRel.Quotient (ConjAct K) (G →* K)
+
+/-- The conjugacy class of a homomorphism. -/
+def conjugacyClass (ρ : G →* K) : ConjugacyClass G K := Quotient.mk _ ρ
+
+namespace ConjugacyClass
+
+/-- Prove a property of conjugacy classes by checking it on each representative. -/
+@[elab_as_elim]
+protected theorem induction_on {P : ConjugacyClass G K → Prop} (c : ConjugacyClass G K)
+    (h : ∀ ρ : G →* K, P ρ.conjugacyClass) : P c :=
+  Quotient.inductionOn c h
+
+section Postcomposition
+
+variable {L : Type*} [Group L]
+
+end Postcomposition
+
+end ConjugacyClass
+
+end ConjugacyClass
+
+variable {G M : Type*} [Group G] [CommMonoid M] {N : Subgroup G} [N.Normal]
+
+end MonoidHom
+
+namespace MulAut
+
+end MulAut
+
+namespace Subgroup
+
+open scoped Pointwise
+
+section ConjugationAction
+
+open scoped IsMulCommutative
+
+variable {G : Type*} [Group G] (N : Subgroup G) [N.Normal]
+
+variable {N} [IsMulCommutative N]
+
+end ConjugationAction
+
+/-- An element lies in the conjugate `g H g⁻¹` iff conjugating it back by `g` lands in `H`. -/
+theorem mem_conjAct_smul_iff {G : Type*} [Group G] {H : Subgroup G} {g x : G} :
+    x ∈ ConjAct.toConjAct g • H ↔ g⁻¹ * x * g ∈ H := by
+  rw [mem_pointwise_smul_iff_inv_smul_mem, ← ConjAct.toConjAct_inv, ConjAct.toConjAct_smul,
+    inv_inv]
+
+/-- **An element commuting with `c` lies in the conjugate `c H c⁻¹` exactly when it lies in
+`H`**, since conjugation by `c` fixes it. In particular a central element of `H` lies in each of
+its conjugates. -/
+theorem mem_conjAct_smul_iff_of_commute {G : Type*} [Group G] {H : Subgroup G} {c z : G}
+    (hz : Commute c z) : z ∈ ConjAct.toConjAct c • H ↔ z ∈ H := by
+  rw [mem_conjAct_smul_iff, hz.inv_mul_cancel]
+
+/-- Conjugation only sees `g` modulo the normalizer on the right: `(gh)Γ(gh)⁻¹ = gΓg⁻¹`
+whenever `h` normalizes `Γ`. Membership in `Γ` itself is the special case
+`Subgroup.le_normalizer`. -/
+theorem conjAct_smul_mul_right_of_mem_normalizer {G : Type*} [Group G] (Γ : Subgroup G) (g : G)
+    {h : G} (hh : h ∈ normalizer Γ) :
+    ConjAct.toConjAct (g * h) • Γ = ConjAct.toConjAct g • Γ := by
+  rw [map_mul, ← smul_smul, conjAct_pointwise_smul_eq_self hh]
+
+/-- Left multiplication of the base point by anything normalizing `Γ₁` conjugates the
+stabilizer by it: `x` stabilizes `hg` exactly when `h⁻¹xh` stabilizes `g`. Membership in `Γ₁`
+itself is the special case `Subgroup.le_normalizer`.
+
+The conjugating automorphism of `↥Γ₁` is `Subgroup.normalizerMonoidHom`, which is defined for
+exactly this: `MulAut.conj h` would need `h` to be an element of `Γ₁`. -/
+theorem subgroupOf_conjAct_smul_mul_left_of_mem_normalizer {G : Type*} [Group G]
+    (Γ₁ Γ₂ : Subgroup G) (g : G) (h : normalizer (Γ₁ : Set G)) :
+    (ConjAct.toConjAct ((h : G) * g) • Γ₂).subgroupOf Γ₁ =
+      ((ConjAct.toConjAct g • Γ₂).subgroupOf Γ₁).map
+        (Γ₁.normalizerMonoidHom h).toMonoidHom := by
+  ext x
+  rw [mem_map_equiv]
+  simp only [mem_subgroupOf, mem_pointwise_smul_iff_inv_smul_mem, ConjAct.smul_def, map_inv,
+    ConjAct.ofConjAct_toConjAct, inv_inv, normalizerMonoidHom_apply_symm_apply_coe]
+  -- Both sides are membership of the *same* element of `Γ₂`, written with different
+  -- bracketing: `(hg)⁻¹x(hg)` versus `g⁻¹(h⁻¹xh)g`. Reassociating proves that identity; the
+  -- `iff` is then congruence along it, so no rewriting has to find a redex.
+  exact iff_of_eq (congrArg (· ∈ Γ₂) (by simp only [mul_inv_rev, mul_assoc]))
+
+end Subgroup
+
+namespace TauCeti.MulAction
+
+open scoped Pointwise
+
+end TauCeti.MulAction

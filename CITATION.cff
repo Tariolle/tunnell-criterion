@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this proof, please cite the archived software release, and the works it builds on."
+title: "A Lean Proof of Tunnell's Theorem and Its Converse for Congruent Numbers"
+type: software
+authors:
+  - family-names: Tariolle
+    given-names: Florent
+    orcid: "https://orcid.org/0009-0007-4877-3845"
+repository-code: "https://github.com/Tariolle/tunnell-criterion"
+license: Apache-2.0
+keywords:
+  - congruent numbers
+  - Tunnell's theorem
+  - Birch and Swinnerton-Dyer conjecture
+  - Lean 4
+  - formal verification
+references:
+  - type: software
+    title: "Morley-Smith workshop: theta series, the Dirichlet algebra and the Siegel tower in Lean 4"
+    authors:
+      - family-names: Morley-Smith
+        given-names: Richard
+    doi: "10.5281/zenodo.24966434"
+    repository-code: "https://github.com/rmorleysmith/morley-smith-workshop"
+  - type: software
+    title: "openai/math: weak Birch and Swinnerton-Dyer conjecture over the rationals (PR #10)"
+    authors:
+      - name: "OpenAI"
+    repository-code: "https://github.com/openai/math"

@@ -1,0 +1,3 @@
+OURS indexed {'in': 1021456, 'il': 8600, 'ie': 37248305} alpha-duplicates 0
+seconds 369
+RESULT {'identical': 112728, 'different': 1} shared names absent from the solution: 16319 seconds 900

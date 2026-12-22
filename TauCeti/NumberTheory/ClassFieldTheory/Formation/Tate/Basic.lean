@@ -1,0 +1,110 @@
+/-
+Copyright (c) 2026 Tau Ceti contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Codex, Claude
+-/
+module
+
+public import Mathlib.LinearAlgebra.Contraction
+public import Mathlib.LinearAlgebra.TensorProduct.Associator
+public import Mathlib.LinearAlgebra.Finsupp.LinearCombination
+public import Backport.Mathlib.LinearAlgebra.TensorProduct.Lift
+public import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
+public import Mathlib.RingTheory.TensorProduct.Basic
+public import TauCeti.NumberTheory.ClassFieldTheory.Formation.Restriction
+public import TauCeti.RepresentationTheory.Homological.GroupHomology.Functoriality
+public import TauCeti.RepresentationTheory.Homological.TateCohomology.Functoriality
+public import Backport.Patch.Mathlib.LinearAlgebra.Dimension.DivisionRing
+public import Backport.Patch.Mathlib.LinearAlgebra.FiniteDimensional.Basic
+
+
+/-!
+For a restriction of finite normal layers `K/E` inside `K/F`, the Galois group of `K/E` is
+identified with the image of its inclusion into the Galois group of `K/F`. This file transports
+Tate cohomology of the smaller layer along that identification, both with formation coefficients
+(`LayerRestriction.tateRangeIso`) and with trivial integral coefficients
+(`LayerRestriction.trivialTateRangeIso`). These comparisons are shared by Tate restriction and
+Tate corestriction between finite layers.
+
+For a subgroup `H` of the Galois group of a finite normal layer `L`, the layer `L.subgroupLayer H`
+of `H` has Galois group `H` and the coefficient module of `L`; its Tate cohomology is Tate
+cohomology of `H` with coefficients in the restricted module (`NormalLayer.subgroupLayerTateIso`).
+
+* `TauCeti.ClassFieldTheory.LayerRestriction.tateRangeIso`: Tate cohomology of the smaller layer
+  as Tate cohomology of the image subgroup.
+* `TauCeti.ClassFieldTheory.LayerRestriction.trivialTateRangeIso`: the same comparison with
+  trivial integral coefficients.
+* `TauCeti.ClassFieldTheory.NormalLayer.subgroupLayerTateIso`: Tate cohomology of the layer of a
+  subgroup, as Tate cohomology of that subgroup.
+
+* `TauCeti.ClassFieldTheory.LayerRestriction.tateRangeIso_hom` and
+  `TauCeti.ClassFieldTheory.LayerRestriction.trivialTateRangeIso_hom`: each range comparison is
+  the Tate map of its compatible pair, in every degree.
+* `TauCeti.ClassFieldTheory.NormalLayer.subgroupLayerTateIso_hom`: the subgroup-layer comparison
+  is the Tate map of its compatible pair `isIntertwiningMap_repIso_subgroupLayer`.
+* `TauCeti.ClassFieldTheory.LayerRestriction.tateRangeIso_inv_H0π`: in degree zero, the inverse
+  comparison sends the class of an invariant element to the class of the same element.
+* `TauCeti.ClassFieldTheory.LayerRestriction.tateRangeIso_inv_HNegOneπ`: in degree minus one, the
+  inverse comparison sends the class of a norm-zero element to the class of its image under the
+  inverse coefficient identification.
+-/
+
+public noncomputable section
+
+open CategoryTheory Rep Representation
+
+namespace TauCeti.ClassFieldTheory.LayerRestriction
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G] [CompactSpace G]
+  [TotallyDisconnectedSpace G] {small big : NormalLayer G}
+
+-- The left-hand side is stated through `dsimp% only`: `simp` reduces the carrier of the source
+-- `ModuleCat.of ℤ (ker _)` of `HNegOneπ`, and the `abbrev`s `Rep.res`, `NormalLayer.rep` and
+-- `Formation.toRep` inside it, before it looks a term up, so the plain form is never found. This
+-- follows #8315; see the implementation notes of `Formation/Basic.lean`.
+
+/-! ### Trivial coefficients -/
+
+-- Stated through `dsimp% only`: the carriers of the trivial representations here are indexed
+-- unreduced, as `Rep.V` of a `Rep` structure literal, while `simp` reduces them to `ℤ` before it
+-- looks a term up, so the plain form is never found (the convention of #8315).
+
+-- Stated through `dsimp% only` (#8315), for the reason given at `trivialTateRangeIso_hom_H0π`.
+
+end TauCeti.ClassFieldTheory.LayerRestriction
+
+namespace TauCeti.ClassFieldTheory.NormalLayer
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G] [CompactSpace G]
+  [TotallyDisconnectedSpace G] (L : NormalLayer G) (F : Formation G) (H : Subgroup L.Gal)
+
+/-- The identification of the coefficient module of the layer of `H` with the coefficient module
+of `L` intertwines the action of the Galois group of the layer of `H` with the action of `H` on
+the restricted module. This is the compatible pair along which `subgroupLayerTateIso` transports
+Tate cohomology. -/
+theorem isIntertwiningMap_repIso_subgroupLayer :
+    ((L.subgroupLayer H).rep F).ρ.IsIntertwiningMap
+      ((Rep.res H.subtype (L.rep F)).ρ.comp
+        (L.subgroupGalEquiv H : (L.subgroupLayer H).Gal →* H))
+      (Representation.equivOfIso ((L.subgroupRestriction H).repIso F)).toLinearEquiv := by
+  -- The action of `H` on the restricted module, read through `subgroupGalEquiv`, is the action
+  -- along `galHom`, since `galHom` is the inclusion of `H` after `subgroupGalEquiv`.
+  have hσ : (Rep.res H.subtype (L.rep F)).ρ.comp
+        (L.subgroupGalEquiv H : (L.subgroupLayer H).Gal →* H) =
+      (Rep.res (L.subgroupRestriction H).galHom (L.rep F)).ρ := by
+    rw [galHom_subgroupRestriction]
+    exact MonoidHom.comp_assoc _ _ _
+  rw [hσ]
+  exact ⟨fun g x ↦ Rep.hom_comm_apply ((L.subgroupRestriction H).repIso F).hom g x⟩
+
+variable [Fintype H]
+
+/-- **Tate cohomology of the layer of `H` is Tate cohomology of `H`** with coefficients in the
+restriction of the coefficient module of `L`. -/
+def subgroupLayerTateIso (r : ℤ) :
+    (L.subgroupLayer H).TateH F r ≅ tateCohomology (Rep.res H.subtype (L.rep F)) r :=
+  TauCeti.TateCohomology.mapIso (e := L.subgroupGalEquiv H)
+    (e' := (Representation.equivOfIso ((L.subgroupRestriction H).repIso F)).toLinearEquiv)
+    (L.isIntertwiningMap_repIso_subgroupLayer F H) r
+
+end TauCeti.ClassFieldTheory.NormalLayer

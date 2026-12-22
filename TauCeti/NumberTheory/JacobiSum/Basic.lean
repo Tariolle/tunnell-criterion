@@ -1,0 +1,92 @@
+/-
+Copyright (c) 2026 The Tau Ceti contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The Tau Ceti contributors
+-/
+module
+
+public import Mathlib.NumberTheory.JacobiSum.Basic
+public import TauCeti.NumberTheory.MulChar.Basic
+public import Backport.Patch.Mathlib.Algebra.Order.Group.Cyclic
+public import Backport.Patch.Mathlib.Analysis.SpecialFunctions.Complex.Log
+public import Backport.Patch.Mathlib.CategoryTheory.Comma.StructuredArrow.Basic
+public import Backport.Patch.Mathlib.CategoryTheory.Endomorphism
+public import Backport.Patch.Mathlib.CategoryTheory.Limits.Shapes.BinaryProducts.BinaryFan
+public import Backport.Patch.Mathlib.CategoryTheory.Limits.Shapes.WidePullbacks
+public import Backport.Patch.Mathlib.Data.Nat.Squarefree
+public import Backport.Patch.Mathlib.LinearAlgebra.AffineSpace.AffineEquiv
+public import Backport.Patch.Mathlib.LinearAlgebra.AffineSpace.AffineSubspace.Defs
+public import Backport.Patch.Mathlib.RingTheory.FractionalIdeal.Basic
+public import Backport.Patch.Mathlib.RingTheory.Int.Basic
+public import Backport.Patch.Mathlib.RingTheory.Localization.NumDen
+public import Backport.Patch.Mathlib.RingTheory.Trace.Basic
+public import Backport.Patch.Mathlib.RingTheory.Valuation.ValuativeRel.Basic
+
+
+/-!
+Mathlib's `jacobiSum_ringHomComp` moves a Jacobi sum `J(χ, ψ) = ∑ x, χ x * ψ (1 - x)` along a
+homomorphism of the coefficient ring. Here we also change the domain: if a ring isomorphism
+`e : R ≃+* S` of finite rings and a coefficient homomorphism `f` carry `χ` to `χ'` and `ψ` to
+`ψ'`, in the sense that `f (χ a) = χ' (e a)` and `f (ψ a) = ψ' (e a)`, then
+`f (J(χ, ψ)) = J(χ', ψ')`. This is how a ring isomorphism of rings of integers acts on Jacobi
+sums of characters of their residue fields, such as power residue symbols.
+
+Point counts give the sum `∑ x, χ x * ψ (c - x)` with a general `c` in place of `1`. For a unit `c`
+the substitution `x = c y` turns it into `(χ ψ)(c) J(χ, ψ)`. A unit factor `b` in `ψ (a - b x)`
+comes out as `χ(b⁻¹)`, for every `a`. For `c = 0` the sum is `ψ(-1) ∑ x, (χ ψ)(x)`. If the
+coefficient ring is a domain, this is `χ(-1) #Fˣ` if `χ ψ = 1` and zero otherwise; for a finite
+field `F` with `q` elements, `#Fˣ = q - 1` (Mathlib's `Fintype.card_units`).
+
+* `TauCeti.map_jacobiSum`: transport of Jacobi sums along `e` and `f`.
+* `MulChar.sum_mul_apply_sub_eq_mul_jacobiSum`: for a unit `c`,
+  `∑ x, χ x ψ (c - x) = (χ ψ)(c) J(χ, ψ)`.
+* `MulChar.sum_mul_apply_sub_mul_eq`: for a unit `b`,
+  `∑ x, χ x ψ (a - b x) = χ(b⁻¹) ∑ x, χ x ψ (a - x)`.
+* `MulChar.sum_mul_apply_sub_mul_eq_mul_jacobiSum`: for units `a` and `b`,
+  `∑ x, χ x ψ (a - b x) = χ(b⁻¹) (χ ψ)(a) J(χ, ψ)`.
+* `MulChar.sum_mul_apply_add_eq_mul_jacobiSum`: for a unit `a`,
+  `∑ u, χ u ψ (u + a) = ψ(a) χ(-a) J(χ, ψ)`.
+* `MulChar.sum_mul_apply_neg_eq_ite`: with values in a domain, `∑ x, χ x ψ (-x)` is `χ(-1) #Fˣ`
+  if `χ ψ = 1` and zero otherwise.
+* `MulChar.jacobiSum_one_right`: `J(χ, 1)` is the sum of `χ` over the `x` with `1 - x` a unit.
+-/
+
+public section
+
+namespace TauCeti
+
+variable {R S R' R'' F : Type*} [CommRing R] [Fintype R] [CommRing S] [Fintype S] [CommRing R']
+  [CommRing R''] [FunLike F R' R''] [RingHomClass F R' R'']
+
+end TauCeti
+
+namespace MulChar
+
+open Finset
+
+variable {F R : Type*} [CommRing F] [Fintype F] [CommRing R]
+
+/-- **The shifted Jacobi sum.** For a unit `c`, `∑ x, χ x ψ (c - x) = (χ ψ)(c) J(χ, ψ)`: this is
+`MulChar.sum_mul_apply_mul_sub_eq` at the shift `1`. -/
+theorem sum_mul_apply_sub_eq_mul_jacobiSum (χ ψ : MulChar F R) (c : Fˣ) :
+    ∑ x, χ x * ψ (c - x) = (χ * ψ) c * jacobiSum χ ψ := by
+  rw [jacobiSum, ← sum_mul_apply_mul_sub_eq, mul_one]
+
+/-- **The Jacobi sum at `c = 0`.** With values in a domain, `∑ x, χ x ψ (-x)` is `χ(-1) #Fˣ` if
+`χ ψ = 1` and zero otherwise. -/
+theorem sum_mul_apply_neg_eq_ite [IsDomain R] (χ ψ : MulChar F R) [Decidable (χ * ψ = 1)] :
+    ∑ x, χ x * ψ (-x) = if χ * ψ = 1 then χ (-1) * (Nat.card Fˣ : R) else 0 := by
+  have h (x : F) : χ x * ψ (-x) = ψ (-1) * (χ * ψ) x := by
+    rw [neg_eq_neg_one_mul x, map_mul, mul_apply]
+    ring
+  simp_rw [h, ← mul_sum]
+  split_ifs with hχψ
+  · classical
+    rw [hχψ, sum_one_eq_card_units, Nat.card_eq_fintype_card]
+    -- `χ(-1) ψ(-1) = 1` and `ψ(-1) ^ 2 = 1` give `ψ(-1) = χ(-1)`.
+    have h1 : χ (-1) * ψ (-1) = 1 := by rw [← mul_apply, hχψ, one_apply isUnit_one.neg]
+    congr 1
+    linear_combination (-ψ (-1)) * h1 + χ (-1) * ψ.apply_neg_one_mul_self
+  · rw [sum_eq_zero_of_ne_one hχψ, mul_zero]
+
+end MulChar

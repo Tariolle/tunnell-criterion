@@ -1,0 +1,144 @@
+/-
+Copyright (c) 2026 Tau Ceti contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The Tau Ceti contributors
+-/
+module
+
+public import Mathlib.RingTheory.Polynomial.IsIntegral
+public import TauCeti.FieldTheory.IntermediateField.LinearDisjoint
+import Mathlib.FieldTheory.PrimitiveElement
+public import Backport.Patch.Mathlib.FieldTheory.IntermediateField.Basic
+public import Backport.Patch.Mathlib.LinearAlgebra.Dimension.DivisionRing
+public import Backport.Patch.Mathlib.LinearAlgebra.Matrix.GeneralLinearGroup.Defs
+public import Backport.Patch.Mathlib.RingTheory.IntegralClosure.IsIntegralClosure.Basic
+public import Backport.Patch.Mathlib.RingTheory.Localization.NumDen
+
+
+/-!
+Let `F / k` be a field extension in which `k` is relatively algebraically closed, that is,
+`IsIntegrallyClosedIn k F` — equivalently `algebraicClosure k F = ⊥` — and let `E` be a further
+commutative `F`-algebra.  An element `x` of `E` algebraic over `k` then has the same minimal
+polynomial over `F` as over `k`: the coefficients of `minpoly F x` are integral over `k`, because
+that polynomial divides the monic polynomial `(minpoly k x).map (algebraMap k F)`, and relative
+algebraic closedness puts them back into `k`.
+
+Consequently, for `E` a field, `F⟮x⟯ / F` and `k⟮x⟯ / k` have the same degree.  This is the
+mechanism behind the degree behaviour of a constant field extension: adjoining constants to `F`
+costs exactly what adjoining them to `k` costs. More strongly, every separable extension
+of `k` inside `E` is linearly disjoint from `F`, and a linearly independent family of separable
+constants over `k` stays linearly independent over `F`.  Linear disjointness also shows that the
+compositum `F · k'` with a separable extension `k'` of `k` acquires no new separable constants: an
+element of `F · k'` separable over `k'` already lies in `k'`.
+
+* `TauCeti.minpoly.map_algebraMap_of_isIntegrallyClosedIn`: `minpoly F x` is the image of
+  `minpoly k x`.
+* `TauCeti.IntermediateField.finrank_adjoin_simple_eq_finrank_adjoin_simple_of_isIntegrallyClosedIn`
+  : `[F⟮x⟯ : F] = [k⟮x⟯ : k]`.
+* `TauCeti.linearDisjoint_fieldRange_of_isIntegrallyClosedIn`: a separable extension of `k` inside
+  a common overfield is linearly disjoint from `F`.
+* `TauCeti.linearIndependent_algebraMap_comp_of_isIntegrallyClosedIn`: a linearly independent
+  family of separable elements stays linearly independent after extending scalars from `k` to `F`.
+* `TauCeti.linearIndependent_algebraMap_comp_of_isIntegrallyClosedIn_of_isSeparable`: a linearly
+  independent family in `F` stays linearly independent after extending scalars from `k` to a
+  separable extension `k'`.
+* `TauCeti.relfinrank_sup_adjoin_simple_eq_relfinrank_adjoin_simple_of_isIntegrallyClosedIn`:
+  `[F · k' : k'(x)] = [F : k(x)]` for `x ∈ F` and finite separable `k'/k`.
+* `TauCeti.IntermediateField.eq_of_le_of_adjoin_le_of_isIntegrallyClosedIn`: a finite separable
+  extension of `k` inside `E` is determined by its compositum with `F`.
+* `TauCeti.mem_range_algebraMap_of_mem_adjoin_of_isSeparable_of_isIntegrallyClosedIn`: an element
+  of the compositum `F · k'` separable over `k'` lies in `k'`.
+
+* H. Stichtenoth, *Algebraic Function Fields and Codes*, 2nd ed., GTM 254, Springer, 2009,
+  Section III.6.  This is the field theory behind the persistence of linear independence under a
+  constant field extension (Proposition 3.6.1(b)) and behind the determination of the constant
+  field of a constant field extension (Proposition 3.6.1(a)) and the degree identity
+  (Proposition 3.6.1(c)); it is stated here for an arbitrary
+  extension `F / k` with `k` relatively algebraically closed, with no function field involved.
+-/
+
+public section
+
+open IntermediateField Polynomial
+
+namespace TauCeti
+
+universe u v w
+
+variable {k : Type u} {F : Type v} {E : Type w} [Field k] [Field F] [Algebra k F]
+
+section CommRing
+
+variable [CommRing E] [Algebra k E] [Algebra F E] [IsScalarTower k F E]
+
+/-- If `k` is relatively algebraically closed in `F`, then an element of an extension of `F` that
+is algebraic over `k` has the same minimal polynomial over `F` as over `k`.
+
+Without the hypothesis only the divisibility `minpoly F x ∣ (minpoly k x).map (algebraMap k F)`
+holds; the content is that the coefficients of the left-hand factor, being integral over `k` and
+lying in `F`, are constants. -/
+theorem minpoly.map_algebraMap_of_isIntegrallyClosedIn (hex : IsIntegrallyClosedIn k F) {x : E}
+    (hx : IsIntegral k x) : (minpoly k x).map (algebraMap k F) = minpoly F x := by
+  -- make the exactness hypothesis available to instance search
+  have := hex
+  -- the coefficients of `minpoly F x` are integral over `k`, hence constants
+  refine minpoly.map_algebraMap hx ((Polynomial.lifts_iff_coeff_lifts _).2 fun n ↦
+    IsIntegrallyClosedIn.isIntegral_iff.1 ?_)
+  exact Polynomial.isIntegral_coeff_of_dvd _ _ (minpoly.monic hx) (minpoly.monic hx.tower_top)
+    (minpoly.dvd_map_of_isScalarTower k F x) n
+
+end CommRing
+
+section Field
+
+variable [Field E] [Algebra k E] [Algebra F E] [IsScalarTower k F E]
+
+/-! ### Linear disjointness from a separable extension -/
+
+/-- The finite-dimensional case of `TauCeti.linearDisjoint_fieldRange_of_isIntegrallyClosedIn`,
+for an intermediate field of `E / k`. -/
+private theorem linearDisjoint_of_isIntegrallyClosedIn_of_finiteDimensional
+    (hex : IsIntegrallyClosedIn k F) (K : IntermediateField k E) [FiniteDimensional k K]
+    [Algebra.IsSeparable k K] : K.LinearDisjoint F := by
+  let pb : PowerBasis k K := Field.powerBasisOfFiniteOfSeparable k K
+  let x : E := pb.gen
+  have hx : IsIntegral k x := pb.isIntegral_gen.map K.val
+  -- exactness of `k` in `F`: the generator has the same degree over `F` as over `k`
+  have hdegree : (minpoly F x).natDegree = pb.dim := by
+    rw [← minpoly.map_algebraMap_of_isIntegrallyClosedIn hex hx,
+      Polynomial.natDegree_map_eq_of_injective (algebraMap k F).injective,
+      ← IntermediateField.minpoly_eq, pb.natDegree_minpoly]
+  let b : Module.Basis (Fin (minpoly F x).natDegree) k K :=
+    pb.basis.reindex (finCongr hdegree.symm)
+  have hb : K.val ∘ b = fun i : Fin (minpoly F x).natDegree ↦ x ^ (i : ℕ) := by
+    ext i
+    simp only [Function.comp_apply, b, Module.Basis.reindex_apply, PowerBasis.coe_basis,
+      finCongr_symm_apply, Fin.val_cast, IntermediateField.coe_val, IntermediateField.coe_pow, x]
+  exact .of_basis_left b (hb ▸ linearIndependent_pow x)
+
+variable {k' : Type*} [Field k'] [Algebra k k'] [Algebra k' E]
+variable [IsScalarTower k k' E]
+
+/-- A separable extension `k'` of a relatively algebraically closed field `k` is linearly
+disjoint from `F` inside any common overfield `E`.
+
+Consequently the compositum of `F` and `k'` inside `E` behaves like `F ⊗[k] k'`: for finite
+`k' / k` it has degree `[k' : k]` over `F`. This is the field-theoretic content of Stichtenoth,
+Proposition 3.6.1(b), for separable constant field extensions. -/
+theorem linearDisjoint_fieldRange_of_isIntegrallyClosedIn
+    (hex : IsIntegrallyClosedIn k F) [Algebra.IsSeparable k k'] :
+    (IsScalarTower.toAlgHom k k' E).fieldRange.LinearDisjoint F :=
+  linearDisjoint_fieldRange_of_forall_finiteDimensional fun M _ ↦ by
+    -- the image of a finite separable subextension is a finite separable subfield of `E`
+    let e := (IsScalarTower.toAlgHom k M E).equivFieldRange
+    have : FiniteDimensional k (IsScalarTower.toAlgHom k M E).fieldRange :=
+      e.toLinearEquiv.finiteDimensional
+    have : Algebra.IsSeparable k (IsScalarTower.toAlgHom k M E).fieldRange :=
+      AlgEquiv.Algebra.isSeparable e
+    exact linearDisjoint_of_isIntegrallyClosedIn_of_finiteDimensional hex _
+
+/-! ### Constants of the compositum -/
+
+end Field
+
+end TauCeti
