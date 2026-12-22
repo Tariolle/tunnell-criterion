@@ -1,5 +1,7 @@
 # A Lean Proof of Tunnell's Theorem and Its Converse for Congruent Numbers
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25519360.svg)](https://doi.org/10.5281/zenodo.25519360)
+
 A positive integer is *congruent* if it is the area of a right triangle with rational sides. For a squarefree `n`, count the integer solutions `(x, y, z)` of two equations:
 
 - if `n` is odd, `A n` from `n = 2x² + y² + 32z²` and `B n` from `n = 2x² + y² + 8z²`;

@@ -2,6 +2,9 @@ cff-version: 1.2.0
 message: "If you use this proof, please cite the archived software release, and the works it builds on."
 title: "A Lean Proof of Tunnell's Theorem and Its Converse for Congruent Numbers"
 type: software
+doi: "10.5281/zenodo.25519360"
+version: "1.0.0"
+date-released: 2026-12-22
 authors:
   - family-names: Tariolle
     given-names: Florent
