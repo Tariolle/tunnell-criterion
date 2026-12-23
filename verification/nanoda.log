@@ -1,0 +1,107 @@
+def CongruentNumber.congruentNumber (a._@._internal._hyg.0 : Nat) : Prop :=
+  Exists
+    (fun (a : Rat) =>
+    Exists
+      (fun (b : Rat) =>
+      Exists
+        (fun (c : Rat) =>
+        And
+          (Eq (HAdd.hAdd (HPow.hPow a (OfNat.ofNat 2)) (HPow.hPow b (OfNat.ofNat 2)))
+            (HPow.hPow c (OfNat.ofNat 2)))
+          (Eq (Nat.cast a._@._internal._hyg.0)
+            (HMul.hMul (HMul.hMul (Inv.inv (OfNat.ofNat 2)) a) b)))))
+
+def CongruentNumber.A (n : Nat) : Set (Prod Int (Prod Int Int)) :=
+  Set.ofPred
+    (fun (x._@.TunnellPort.Counts.3499201555._hygCtx._hyg.24 : Prod Int (Prod Int Int)) =>
+    CongruentNumber.A.match_1
+      (fun (x._@.TunnellPort.Counts.3499201555._hygCtx.24.TunnellPort.Counts.3499201555._hygCtx._hyg.34 :
+          Prod Int (Prod Int Int)) =>
+      Prop) x._@.TunnellPort.Counts.3499201555._hygCtx._hyg.24
+      (fun (x y z : Int) =>
+      Eq (Nat.cast n)
+        (HAdd.hAdd
+          (HAdd.hAdd (HMul.hMul (OfNat.ofNat 2) (HPow.hPow x (OfNat.ofNat 2)))
+            (HPow.hPow y (OfNat.ofNat 2)))
+          (HMul.hMul (OfNat.ofNat 32) (HPow.hPow z (OfNat.ofNat 2))))))
+
+def CongruentNumber.B (n : Nat) : Set (Prod Int (Prod Int Int)) :=
+  Set.ofPred
+    (fun (x._@.TunnellPort.Counts.3801608683._hygCtx._hyg.24 : Prod Int (Prod Int Int)) =>
+    CongruentNumber.A.match_1
+      (fun (x._@.TunnellPort.Counts.3499201555._hygCtx.24.TunnellPort.Counts.3499201555._hygCtx._hyg.34 :
+          Prod Int (Prod Int Int)) =>
+      Prop) x._@.TunnellPort.Counts.3801608683._hygCtx._hyg.24
+      (fun (x y z : Int) =>
+      Eq (Nat.cast n)
+        (HAdd.hAdd
+          (HAdd.hAdd (HMul.hMul (OfNat.ofNat 2) (HPow.hPow x (OfNat.ofNat 2)))
+            (HPow.hPow y (OfNat.ofNat 2)))
+          (HMul.hMul (OfNat.ofNat 8) (HPow.hPow z (OfNat.ofNat 2))))))
+
+def CongruentNumber.C (n : Nat) : Set (Prod Int (Prod Int Int)) :=
+  Set.ofPred
+    (fun (x._@.TunnellPort.Counts.2759049345._hygCtx._hyg.24 : Prod Int (Prod Int Int)) =>
+    CongruentNumber.A.match_1
+      (fun (x._@.TunnellPort.Counts.3499201555._hygCtx.24.TunnellPort.Counts.3499201555._hygCtx._hyg.34 :
+          Prod Int (Prod Int Int)) =>
+      Prop) x._@.TunnellPort.Counts.2759049345._hygCtx._hyg.24
+      (fun (x y z : Int) =>
+      Eq (Nat.cast n)
+        (HAdd.hAdd
+          (HAdd.hAdd (HMul.hMul (OfNat.ofNat 8) (HPow.hPow x (OfNat.ofNat 2)))
+            (HMul.hMul (OfNat.ofNat 2) (HPow.hPow y (OfNat.ofNat 2))))
+          (HMul.hMul (OfNat.ofNat 64) (HPow.hPow z (OfNat.ofNat 2))))))
+
+def CongruentNumber.D (n : Nat) : Set (Prod Int (Prod Int Int)) :=
+  Set.ofPred
+    (fun (x._@.TunnellPort.Counts.4018590193._hygCtx._hyg.24 : Prod Int (Prod Int Int)) =>
+    CongruentNumber.A.match_1
+      (fun (x._@.TunnellPort.Counts.3499201555._hygCtx.24.TunnellPort.Counts.3499201555._hygCtx._hyg.34 :
+          Prod Int (Prod Int Int)) =>
+      Prop) x._@.TunnellPort.Counts.4018590193._hygCtx._hyg.24
+      (fun (x y z : Int) =>
+      Eq (Nat.cast n)
+        (HAdd.hAdd
+          (HAdd.hAdd (HMul.hMul (OfNat.ofNat 8) (HPow.hPow x (OfNat.ofNat 2)))
+            (HMul.hMul (OfNat.ofNat 2) (HPow.hPow y (OfNat.ofNat 2))))
+          (HMul.hMul (OfNat.ofNat 16) (HPow.hPow z (OfNat.ofNat 2))))))
+
+theorem CongruentNumber.Tunnell_odd (n : Nat) (hsqf : Squarefree n) (hodd : Odd n) :
+  CongruentNumber.congruentNumber n → Eq
+    (HMul.hMul (OfNat.ofNat 2) (Set.ncard (CongruentNumber.A n)))
+    (Set.ncard (CongruentNumber.B n)) :=
+  _
+
+theorem CongruentNumber.Tunnell_even (n : Nat) (hsqf : Squarefree n) (heven : Even n) :
+  CongruentNumber.congruentNumber n → Eq
+    (HMul.hMul (OfNat.ofNat 2) (Set.ncard (CongruentNumber.C n)))
+    (Set.ncard (CongruentNumber.D n)) :=
+  _
+
+theorem CongruentNumber.Tunnell_odd_converse (n : Nat) (hsqf : Squarefree n) (hodd : Odd n) :
+  Eq (HMul.hMul (OfNat.ofNat 2) (Set.ncard (CongruentNumber.A n)))
+      (Set.ncard (CongruentNumber.B n)) →
+  CongruentNumber.congruentNumber n :=
+  _
+
+theorem CongruentNumber.Tunnell_even_converse (n : Nat) (hsqf : Squarefree n) (heven : Even n) :
+  Eq (HMul.hMul (OfNat.ofNat 2) (Set.ncard (CongruentNumber.C n)))
+      (Set.ncard (CongruentNumber.D n)) →
+  CongruentNumber.congruentNumber n :=
+  _
+
+theorem WeierstrassCurve.Affine.Rat.weakBSD (E : WeierstrassCurve.Affine Rat) :
+  forall [inst._@.OAI.NumberTheory.BSD.WeakBSD.4152536481._hygCtx._hyg.6 :
+      WeierstrassCurve.IsElliptic E],
+  WeierstrassCurve.Affine.NumberField.WeakBSD E :=
+  _
+
+axiom propext {a b : Prop} : Iff a b → Eq a b
+
+axiom Quot.sound.{u} {α : Sort u} {r : α → α → Prop} {a b : α} :
+  r a b → Eq (Quot.mk r a) (Quot.mk r b)
+
+axiom Classical.choice.{u} {α : Sort u} : Nonempty α → α
+
+Checked 522413 declarations with no errors

@@ -1,0 +1,4 @@
+con-leche: stats: phases: parse 80.5s (index 6.0s), check 1361.3s
+con-leche: stats: check (one worker): 1361.335s wall, 1 worker, 499622 records, busy 1360.831s (99.9%)
+con-leche: stats: slowest checks: 27.460s theorem TauTrack.GrossZagier.TunnellClasses.classS_fin._proof_1_1 (#472312); 6.799s theorem _private.TauTrack.GrossZagier.TunnellQuaternions.0.TauTrack.GrossZagier.TunnellQuaternions.mod4_double_coset_cover._proof_1_1 (#493364); 6.208s theorem TauTrack.GrossZagier.TunnellClasses.classU_fin._proof_1_1 (#492286); 4.586s theorem _private.TauTrack.GrossZagier.TunnellClassesCentral.0.TauTrack.GrossZagier.TunnellClasses.shellCount3_gramSa._proof_1_1 (#471380); 4.194s theorem _private.Mathlib.AlgebraicGeometry.EllipticCurve.Affine.AddSubMap.0.WeierstrassCurve.Affine.Point.sym2x_add_sub_eq_addSubMap_sym2x._proof_1_8 (#460908)
+con-leche: accepted 499622 declarations (--verified)

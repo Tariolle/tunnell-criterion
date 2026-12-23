@@ -1,0 +1,9 @@
+Axioms.lean:11:0: warning: Definition `allFour` is a proposition; use `theorem` instead of `def`
+
+Note: This linter can be disabled with `set_option linter.defProp false`
+Tunnell_odd : ∀ (n : ℕ), Squarefree n → Odd n → congruentNumber n → 2 * (A n).ncard = (B n).ncard
+Tunnell_even : ∀ (n : ℕ), Squarefree n → Even n → congruentNumber n → 2 * (C n).ncard = (D n).ncard
+Tunnell_odd_converse : ∀ (n : ℕ), Squarefree n → Odd n → 2 * (A n).ncard = (B n).ncard → congruentNumber n
+Tunnell_even_converse : ∀ (n : ℕ), Squarefree n → Even n → 2 * (C n).ncard = (D n).ncard → congruentNumber n
+'allFour' depends on axioms: [propext, Classical.choice, Quot.sound]
+449.52 s, cpu 11.48+73.08, max 6435780 KB
